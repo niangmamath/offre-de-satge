@@ -52,7 +52,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // noindex (cf. app/offre/[slug]/page.tsx) et diluaient l'exploration.
     ...offres.filter(estRecente).map((o) => ({
       url: `${siteUrl}/offre/${o.slug}`,
-      lastModified: new Date(o.derniere_verification),
+      // premiere_detection (stable) et non derniere_verification, réécrite à
+      // chaque scraping : le sitemap annonçait chaque jour les ~550 offres
+      // comme modifiées, et Google ignore un lastmod qui n'est pas fiable.
+      lastModified: new Date(o.premiere_detection),
       changeFrequency: "daily" as const,
       priority: 0.7,
     })),
