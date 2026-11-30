@@ -19,7 +19,7 @@ const SELECT_OFFRE = `
          duree, source, date_pub_iso, age_jours, fenetre, candidats,
          indemnite, premiere_detection, derniere_verification
   FROM offres
-  WHERE masque = FALSE
+  WHERE masque = FALSE AND archivee = FALSE
 `;
 
 // --- Villes ---------------------------------------------------------------
@@ -29,7 +29,7 @@ export const getVillesAvecCompte = cache(async (): Promise<{ ville: string; slug
   if (!pool) return [];
   const { rows } = await pool.query<{ ville: string; n: string }>(
     `SELECT ville, count(*) AS n FROM offres
-     WHERE masque = FALSE AND ville IS NOT NULL AND ville <> ''
+     WHERE masque = FALSE AND archivee = FALSE AND ville IS NOT NULL AND ville <> ''
      GROUP BY ville HAVING count(*) >= 1
      ORDER BY n DESC, ville ASC`
   );
@@ -54,7 +54,7 @@ export const getDomainesAvecCompte = cache(async (): Promise<{ domaine: string; 
   if (!pool) return [];
   const { rows } = await pool.query<{ domaine: string; n: string }>(
     `SELECT domaine, count(*) AS n FROM offres
-     WHERE masque = FALSE AND domaine IS NOT NULL AND domaine <> ''
+     WHERE masque = FALSE AND archivee = FALSE AND domaine IS NOT NULL AND domaine <> ''
      GROUP BY domaine HAVING count(*) >= 1
      ORDER BY n DESC, domaine ASC`
   );
@@ -82,7 +82,7 @@ export const getEntitesAvecCompte = cache(async (seuil = 2): Promise<{ entite: s
   if (!pool) return [];
   const { rows } = await pool.query<{ entite: string; n: string }>(
     `SELECT entite, count(*) AS n FROM offres
-     WHERE masque = FALSE AND entite IS NOT NULL AND entite <> ''
+     WHERE masque = FALSE AND archivee = FALSE AND entite IS NOT NULL AND entite <> ''
      GROUP BY entite HAVING count(*) >= $1
      ORDER BY n DESC, entite ASC`,
     [seuil]

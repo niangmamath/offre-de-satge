@@ -21,6 +21,9 @@ export type Offre = {
   derniere_verification: string;
   /** Description complète (page de détail uniquement, cf. getOffreBySlug). */
   texte?: string | null;
+  /** Retirée du lot actif par le pipeline (cf. db_sync.py) : la page reste
+   * consultable (bandeau « expirée » + noindex), l'offre n'est listée nulle part. */
+  archivee?: boolean;
 };
 
 /** Au-delà, une offre est très probablement pourvue/expirée : plus de
@@ -44,7 +47,7 @@ export async function getOffres(): Promise<Offre[] | null> {
             duree, source, date_pub_iso, age_jours, fenetre, candidats,
             indemnite, premiere_detection, derniere_verification
      FROM offres
-     WHERE masque = FALSE
+     WHERE masque = FALSE AND archivee = FALSE
      ORDER BY date_pub_iso DESC NULLS LAST, premiere_detection DESC`
   );
   return rows;
@@ -68,7 +71,7 @@ export async function getOffresCartes(): Promise<Offre[] | null> {
             fenetre, NULL::int AS candidats, indemnite,
             '' AS premiere_detection, '' AS derniere_verification
      FROM offres
-     WHERE masque = FALSE
+     WHERE masque = FALSE AND archivee = FALSE
      ORDER BY date_pub_iso DESC NULLS LAST, premiere_detection DESC`
   );
   return rows;
@@ -82,7 +85,7 @@ export async function getOffreBySlug(slug: string): Promise<Offre | null> {
   const { rows } = await pool.query<Offre>(
     `SELECT url, slug, poste, entite, ville, description, domaine, type_stage,
             duree, source, date_pub_iso, age_jours, fenetre, candidats,
-            indemnite, premiere_detection, derniere_verification, texte
+            indemnite, premiere_detection, derniere_verification, texte, archivee
      FROM offres WHERE slug = $1 AND masque = FALSE LIMIT 1`,
     [slug]
   );
@@ -99,7 +102,7 @@ export async function getOffresSimilaires(offre: Offre, limite = 6): Promise<Off
   if (!pool || (!offre.domaine && !offre.ville)) return [];
   const { rows } = await pool.query<OffreSimilaire>(
     `SELECT slug, poste, entite, ville, date_pub_iso FROM offres
-     WHERE masque = FALSE AND slug <> $1 AND age_jours <= $4
+     WHERE masque = FALSE AND archivee = FALSE AND slug <> $1 AND age_jours <= $4
        AND (domaine = $2 OR ville = $3)
      ORDER BY (domaine = $2 AND ville = $3) DESC, date_pub_iso DESC NULLS LAST
      LIMIT $5`,
@@ -146,6 +149,7 @@ export async function getAllOffresAdmin(): Promise<OffreAdmin[]> {
             duree, source, date_pub_iso, age_jours, fenetre, candidats,
             indemnite, premiere_detection, derniere_verification, masque, manuel
      FROM offres
+     WHERE archivee = FALSE
      ORDER BY premiere_detection DESC`
   );
   return rows;
@@ -262,24 +266,26 @@ export type OffresStats = {
   parSource: { source: string; n: number }[];
   masquees: number;
   manuelles: number;
+  archivees: number;
 };
 
 export async function getOffresStats(): Promise<OffresStats | null> {
   const pool = getPool();
   if (!pool) return null;
-  const [total, parFenetre, parDomaine, parSource, masquees, manuelles] = await Promise.all([
-    pool.query<{ count: string }>("SELECT count(*) FROM offres WHERE masque = FALSE"),
+  const [total, parFenetre, parDomaine, parSource, masquees, manuelles, archivees] = await Promise.all([
+    pool.query<{ count: string }>("SELECT count(*) FROM offres WHERE masque = FALSE AND archivee = FALSE"),
     pool.query<{ fenetre: string; n: string }>(
-      "SELECT fenetre, count(*) AS n FROM offres WHERE masque = FALSE GROUP BY fenetre ORDER BY n DESC"
+      "SELECT fenetre, count(*) AS n FROM offres WHERE masque = FALSE AND archivee = FALSE GROUP BY fenetre ORDER BY n DESC"
     ),
     pool.query<{ domaine: string; n: string }>(
-      "SELECT COALESCE(domaine, 'Autre') AS domaine, count(*) AS n FROM offres WHERE masque = FALSE GROUP BY domaine ORDER BY n DESC"
+      "SELECT COALESCE(domaine, 'Autre') AS domaine, count(*) AS n FROM offres WHERE masque = FALSE AND archivee = FALSE GROUP BY domaine ORDER BY n DESC"
     ),
     pool.query<{ source: string; n: string }>(
-      "SELECT COALESCE(source, 'Inconnue') AS source, count(*) AS n FROM offres WHERE masque = FALSE GROUP BY source ORDER BY n DESC"
+      "SELECT COALESCE(source, 'Inconnue') AS source, count(*) AS n FROM offres WHERE masque = FALSE AND archivee = FALSE GROUP BY source ORDER BY n DESC"
     ),
     pool.query<{ count: string }>("SELECT count(*) FROM offres WHERE masque = TRUE"),
     pool.query<{ count: string }>("SELECT count(*) FROM offres WHERE manuel = TRUE"),
+    pool.query<{ count: string }>("SELECT count(*) FROM offres WHERE archivee = TRUE"),
   ]);
   return {
     total: Number(total.rows[0]?.count ?? 0),
@@ -288,5 +294,6 @@ export async function getOffresStats(): Promise<OffresStats | null> {
     parSource: parSource.rows.map((r) => ({ source: r.source, n: Number(r.n) })),
     masquees: Number(masquees.rows[0]?.count ?? 0),
     manuelles: Number(manuelles.rows[0]?.count ?? 0),
+    archivees: Number(archivees.rows[0]?.count ?? 0),
   };
 }

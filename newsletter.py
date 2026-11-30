@@ -48,6 +48,7 @@ MIGRATIONS_SQL = [
     "ALTER TABLE abonnes ADD COLUMN IF NOT EXISTS ville_preferee TEXT",
     "UPDATE abonnes SET domaines = ARRAY[domaine_prefere] "
     "WHERE domaines IS NULL AND domaine_prefere IS NOT NULL",
+    "ALTER TABLE offres ADD COLUMN IF NOT EXISTS archivee BOOLEAN NOT NULL DEFAULT FALSE",
 ]
 
 MAX_OFFRES_PAR_MAIL = 8
@@ -83,7 +84,11 @@ def _env(nom, defaut=None):
 
 def offres_recentes(cur, jours=7, limite=MAX_OFFRES_PAR_MAIL, domaines=(), ville=None):
     """domaines vide -> tous domaines ; ville None -> toutes villes."""
-    where = ["premiere_detection >= now() - (%s || ' days')::interval", "masque = FALSE"]
+    where = [
+        "premiere_detection >= now() - (%s || ' days')::interval",
+        "masque = FALSE",
+        "archivee = FALSE",
+    ]
     params = [str(jours)]
     if domaines:
         where.append("domaine = ANY(%s)")

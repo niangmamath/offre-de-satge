@@ -56,14 +56,14 @@ export async function generateMetadata(props: PageProps<"/offre/[slug]">): Promi
     alternates: { canonical: `/offre/${offre.slug}` },
     // Offre périmée : la page reste consultable mais n'est plus proposée à
     // Google (les pages expirées diluaient l'indexation des offres actives).
-    ...(estRecente(offre) ? {} : { robots: { index: false, follow: true } }),
+    ...(estRecente(offre) && !offre.archivee ? {} : { robots: { index: false, follow: true } }),
     openGraph: { title, description, type: "article" },
     twitter: { card: "summary", title, description },
   };
 }
 
 function JobPostingJsonLd({ offre }: { offre: NonNullable<Awaited<ReturnType<typeof getOffreBySlug>>> }) {
-  if (!offre.date_pub_iso || !estRecente(offre)) {
+  if (!offre.date_pub_iso || !estRecente(offre) || offre.archivee) {
     return null;
   }
   // Pas de date d'expiration dans les sources : estimation publication + 30 j.
@@ -137,6 +137,20 @@ export default async function OffreDetailPage(props: PageProps<"/offre/[slug]">)
       </header>
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
+        {offre.archivee ? (
+          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <p className="font-semibold">Cette offre a expiré</p>
+            <p className="mt-1">
+              Elle n&apos;est plus listée sur le site et a probablement été pourvue. Consultez les
+              offres similaires ci-dessous ou{" "}
+              <Link href="/" className="font-medium underline">
+                toutes les offres actuelles
+              </Link>
+              .
+            </p>
+          </div>
+        ) : null}
+
         <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">{offre.poste}</h1>
@@ -194,7 +208,9 @@ export default async function OffreDetailPage(props: PageProps<"/offre/[slug]">)
             rel="noopener noreferrer"
             className="mt-8 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 px-6 py-3 text-sm font-semibold text-white shadow-md transition hover:shadow-lg"
           >
-            Voir l&apos;offre originale et postuler
+            {offre.archivee
+              ? "Voir l'annonce d'origine (peut ne plus être disponible)"
+              : "Voir l'offre originale et postuler"}
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path
                 strokeLinecap="round"

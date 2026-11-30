@@ -57,9 +57,13 @@ MIGRATIONS_SQL = [
     # garde que la 1re phrase, pour les cartes) : avec ~80 caractères de
     # texte, Google classait les pages "Explorée, actuellement non indexée".
     "ALTER TABLE offres ADD COLUMN IF NOT EXISTS texte TEXT",
+    # Archivage doux : une offre retirée du lot actif reste consultable sur
+    # /offre/[slug] avec bandeau « expirée » + noindex (évite les 404).
+    "ALTER TABLE offres ADD COLUMN IF NOT EXISTS archivee BOOLEAN NOT NULL DEFAULT FALSE",
 ]
 
 TEXTE_MAX = 3000
+ARCHIVE_JOURS = 180
 
 UPSERT_SQL = """
 INSERT INTO offres (
@@ -80,6 +84,7 @@ ON CONFLICT (url) DO UPDATE SET
     age_jours = EXCLUDED.age_jours, fenetre = EXCLUDED.fenetre,
     candidats = EXCLUDED.candidats, indemnite = EXCLUDED.indemnite,
     texte = EXCLUDED.texte,
+    archivee = FALSE,
     derniere_verification = EXCLUDED.derniere_verification
     -- premiere_detection ET slug volontairement absents de la clause
     -- UPDATE : premiere_detection ne doit jamais être réécrit après
@@ -177,13 +182,28 @@ def sync(items, is_convenable, database_url=None):
                     cur.execute(migration)
                 for a in convenables:
                     cur.execute(UPSERT_SQL, _row(a))
+                # Archivage doux au lieu de DELETE : l'offre sort de l'accueil,
+                # des catégories et du sitemap, mais sa page /offre/[slug]
+                # reste accessible (bandeau « expirée » + noindex + similaires)
+                # pour éviter les 404 Search Console et liens partagés cassés.
                 if urls_gardees:
                     cur.execute(
-                        "DELETE FROM offres WHERE url != ALL(%s) AND manuel = FALSE",
+                        "UPDATE offres SET archivee = TRUE "
+                        "WHERE url != ALL(%s) AND manuel = FALSE AND archivee = FALSE",
                         (list(urls_gardees),))
                 else:
-                    cur.execute("DELETE FROM offres WHERE manuel = FALSE")
-                supprimees = cur.rowcount
+                    cur.execute(
+                        "UPDATE offres SET archivee = TRUE "
+                        "WHERE manuel = FALSE AND archivee = FALSE")
+                supprimes_logiques = cur.rowcount
+                # Les archives ne s'accumulent pas indéfiniment : passé
+                # ARCHIVE_JOURS sans réapparaître, la ligne est supprimée
+                # (Google a eu largement le temps de lire le noindex).
+                cur.execute(
+                    "DELETE FROM offres WHERE archivee = TRUE AND manuel = FALSE "
+                    "AND derniere_verification < now() - (%s || ' days')::interval",
+                    (str(ARCHIVE_JOURS),))
+                purgees = cur.rowcount
             conn.commit()
         finally:
             conn.close()
@@ -193,4 +213,5 @@ def sync(items, is_convenable, database_url=None):
         return
 
     print(f"  [db] {len(convenables)} offre(s) synchronisée(s) "
-          f"({supprimees} retirée(s) car plus convenable(s)).")
+          f"({supprimes_logiques} archivée(s) car plus convenable(s), "
+          f"{purgees} archive(s) de plus de {ARCHIVE_JOURS} j supprimée(s)).")

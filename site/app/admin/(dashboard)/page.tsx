@@ -99,7 +99,7 @@ export default async function AdminDashboardPage() {
         <Carte titre="Offres actives">
           <p className="text-3xl font-bold text-gray-900">{offresStats?.total ?? "—"}</p>
           <p className="mt-1 text-xs text-gray-500">
-            {offresStats?.masquees ?? 0} masquée(s) · {offresStats?.manuelles ?? 0} ajoutée(s) manuellement
+            {offresStats?.masquees ?? 0} masquée(s) · {offresStats?.manuelles ?? 0} ajoutée(s) manuellement · {offresStats?.archivees ?? 0} archivée(s)
           </p>
         </Carte>
 
