@@ -104,6 +104,7 @@ export default function NewsletterForm({ villes = [] }: { villes?: string[] }) {
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
             placeholder="000000"
+            aria-label="Code de confirmation à 6 chiffres"
             autoFocus
             className="w-32 rounded-full border border-gray-300 px-4 py-2 text-center text-lg font-semibold tracking-[0.3em] outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
           />
@@ -119,7 +120,7 @@ export default function NewsletterForm({ villes = [] }: { villes?: string[] }) {
         <button
           type="button"
           onClick={() => setEtape("email")}
-          className="text-xs text-gray-400 underline"
+          className="text-xs text-gray-500 underline"
         >
           Mauvaise adresse ? Recommencer
         </button>
@@ -136,6 +137,7 @@ export default function NewsletterForm({ villes = [] }: { villes?: string[] }) {
         onChange={(e) => setHoneypot(e.target.value)}
         tabIndex={-1}
         autoComplete="off"
+        aria-label="Ne pas remplir ce champ"
         className="absolute -left-[9999px] h-0 w-0"
         aria-hidden="true"
       />
@@ -146,6 +148,7 @@ export default function NewsletterForm({ villes = [] }: { villes?: string[] }) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="votre@email.com"
+          aria-label="Votre adresse email"
           className="w-full rounded-full border border-gray-300 px-4 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 sm:w-64"
         />
         <DomainesDropdown options={DOMAINES_NEWSLETTER} value={domaines} onChange={setDomaines} />

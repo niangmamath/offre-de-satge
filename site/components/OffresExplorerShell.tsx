@@ -142,7 +142,7 @@ export default function OffresExplorerShell({
               <CapIcon className="h-6 w-6 shrink-0 sm:h-7 sm:w-7" />
               Stages au Maroc
             </h1>
-            <p className="text-xs text-indigo-200">Mis à jour : {formatMaj(derniereMaj)}</p>
+            <p className="text-xs text-indigo-100">Mis à jour : {formatMaj(derniereMaj)}</p>
           </div>
           <p className="mt-1 max-w-xl text-sm text-indigo-100">
             Tous domaines, tous types de stage — PFE, pré-embauche, été, initiation.
@@ -152,6 +152,7 @@ export default function OffresExplorerShell({
             <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
             <input
               type="search"
+              aria-label="Rechercher un poste ou une entreprise"
               value={qLocal}
               onChange={(e) => setQLocal(e.target.value)}
               placeholder="Rechercher un poste, une entreprise…"
@@ -305,7 +306,9 @@ function Select({
   return (
     <label className="flex items-center gap-2 text-sm text-gray-600">
       <span className="hidden sm:inline">{label}</span>
+      {/* aria-label : le libellé visible est masqué sur mobile. */}
       <select
+        aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="rounded-lg border border-gray-300 px-2.5 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"

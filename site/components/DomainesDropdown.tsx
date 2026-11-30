@@ -44,8 +44,8 @@ export default function DomainesDropdown({
     <div ref={racine} className="relative w-full sm:w-auto">
       <button
         type="button"
-        aria-haspopup="listbox"
         aria-expanded={ouvert}
+        aria-controls="domaines-newsletter"
         onClick={() => setOuvert((o) => !o)}
         className="flex w-full items-center justify-between gap-2 rounded-full border border-gray-300 bg-white px-3 py-2 text-left text-sm text-gray-700 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 sm:w-52"
       >
@@ -63,8 +63,9 @@ export default function DomainesDropdown({
 
       {ouvert ? (
         <div
-          role="listbox"
-          aria-multiselectable="true"
+          id="domaines-newsletter"
+          role="group"
+          aria-label="Domaines"
           className="absolute bottom-full left-0 z-20 mb-1 w-full min-w-64 rounded-xl border border-gray-200 bg-white py-1 text-left shadow-lg"
         >
           <button
@@ -80,8 +81,6 @@ export default function DomainesDropdown({
           {options.map((d) => (
             <label
               key={d}
-              role="option"
-              aria-selected={value.includes(d)}
               className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
             >
               <input

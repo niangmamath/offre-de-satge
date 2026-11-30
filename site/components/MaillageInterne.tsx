@@ -40,7 +40,7 @@ export default async function MaillageInterne() {
                     className="text-sm text-gray-700 hover:text-indigo-600"
                   >
                     Stages à {v.ville}
-                    <span className="ml-1 text-xs text-gray-400">({v.n})</span>
+                    <span className="ml-1 text-xs text-gray-500">({v.n})</span>
                   </Link>
                 </li>
               ))}
@@ -57,7 +57,7 @@ export default async function MaillageInterne() {
                     className="text-sm text-gray-700 hover:text-indigo-600"
                   >
                     Stages {d.domaine}
-                    <span className="ml-1 text-xs text-gray-400">({d.n})</span>
+                    <span className="ml-1 text-xs text-gray-500">({d.n})</span>
                   </Link>
                 </li>
               ))}
@@ -88,7 +88,7 @@ export default async function MaillageInterne() {
                     className="text-sm text-gray-700 hover:text-indigo-600"
                   >
                     {e.entite}
-                    <span className="ml-1 text-xs text-gray-400">({e.n})</span>
+                    <span className="ml-1 text-xs text-gray-500">({e.n})</span>
                   </Link>
                 </li>
               ))}

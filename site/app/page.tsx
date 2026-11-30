@@ -147,7 +147,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
           </p>
           <NewsletterForm villes={villesNewsletter} />
         </div>
-        <div className="border-t border-gray-100 px-4 py-6 text-center text-xs text-gray-400 sm:px-6 space-y-2">
+        <div className="border-t border-gray-100 px-4 py-6 text-center text-xs text-gray-500 sm:px-6 space-y-2">
           <p>
             Offres collectées automatiquement (LinkedIn, Rekrute.com, Stagiaires.ma) —
             vérifiez toujours les conditions auprès de l&apos;entreprise avant de postuler.

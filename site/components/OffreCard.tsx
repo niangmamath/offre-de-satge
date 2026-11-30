@@ -73,18 +73,25 @@ export default function OffreCard({ offre }: { offre: Offre }) {
   const Icone = DOMAINE_ICON[offre.domaine ?? ""] ?? DOMAINE_ICON.Autre;
 
   return (
-    <Link
-      href={`/offre/${offre.slug}`}
-      className="group relative flex flex-col gap-3 overflow-hidden rounded-xl border border-gray-200 bg-white p-4 pl-5 shadow-sm transition duration-150 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg"
-    >
+    // Bloc <article> et non <Link> englobant : l'étoile favori est un bouton,
+    // et un bouton dans un lien est du HTML invalide (PageSpeed : "arborescence
+    // d'accessibilité mal formée"). Le lien du titre couvre toute la carte via
+    // son ::after, l'étoile est posée au-dessus (relative z-10).
+    <article className="group relative flex flex-col gap-3 overflow-hidden rounded-xl border border-gray-200 bg-white p-4 pl-5 shadow-sm transition duration-150 focus-within:ring-2 focus-within:ring-indigo-500 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg">
       <span className={`absolute inset-y-0 left-0 w-1.5 ${style.accent}`} aria-hidden />
 
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-start gap-2">
           <Icone className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
-          <h3 className="text-sm font-semibold text-gray-900 group-hover:text-indigo-700">
-            {titreAffichable(offre)}
-          </h3>
+          {/* h2 : suit directement le h1 de la page (ordre des titres). */}
+          <h2 className="text-sm font-semibold text-gray-900 group-hover:text-indigo-700">
+            <Link
+              href={`/offre/${offre.slug}`}
+              className="outline-none after:absolute after:inset-0 after:content-['']"
+            >
+              {titreAffichable(offre)}
+            </Link>
+          </h2>
         </div>
         {estNouvelle ? null : <Badge className={`shrink-0 ${style.badge}`}>{offre.fenetre}</Badge>}
       </div>
@@ -118,9 +125,9 @@ export default function OffreCard({ offre }: { offre: Offre }) {
         ) : null}
       </div>
 
-      <div className="flex items-center justify-between border-t border-gray-100 pt-2 text-xs text-gray-400">
+      <div className="flex items-center justify-between border-t border-gray-100 pt-2 text-xs text-gray-500">
         <span className="flex items-center gap-2">
-          <FavoriButton slug={offre.slug} className="-my-1" />
+          <FavoriButton slug={offre.slug} className="relative z-10 -m-1 p-1" />
           {formatDate(offre.date_pub_iso)}
         </span>
         <span className="flex items-center gap-1">
@@ -138,10 +145,10 @@ export default function OffreCard({ offre }: { offre: Offre }) {
       </div>
 
       {estNouvelle ? (
-        <span className="absolute -right-8 top-3 rotate-45 bg-emerald-500 px-8 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
+        <span className="pointer-events-none absolute -right-8 top-3 rotate-45 bg-emerald-500 px-8 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
           Nouveau
         </span>
       ) : null}
-    </Link>
+    </article>
   );
 }

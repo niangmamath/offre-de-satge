@@ -22,13 +22,14 @@ export default function FavoriButton({
       aria-label={libelle}
       title={libelle}
       onClick={(e) => {
-        // Le bouton est dans le lien de la carte : ne pas ouvrir l'offre.
+        // Le bouton est posé sur la zone cliquable de la carte (lien étiré du
+        // titre) : ne pas ouvrir l'offre en même temps.
         e.preventDefault();
         e.stopPropagation();
         basculer(slug);
       }}
       className={`inline-flex items-center gap-1.5 rounded-full transition ${
-        actif ? "text-amber-500" : "text-gray-300 hover:text-amber-400"
+        actif ? "text-amber-500" : "text-gray-500 hover:text-amber-500"
       } ${className}`}
     >
       <svg
