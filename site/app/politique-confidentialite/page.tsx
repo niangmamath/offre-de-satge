@@ -86,6 +86,25 @@ export default function PolitiqueConfidentialite() {
             </p>
           </Section>
 
+          <Section titre="Espace « Adapter mon CV » (optionnel)">
+            <p>
+              Si vous créez un compte, nous conservons votre email, votre nom
+              (facultatif) et votre mot de passe sous forme chiffrée
+              (irréversible). Les CV que vous déposez et les versions adaptées
+              sont conservés dans votre compte pour que vous puissiez les
+              retrouver et les modifier ; le fichier PDF d&apos;origine est
+              supprimé dès que son contenu a été lu.
+            </p>
+            <p className="mt-2">
+              Pour lire et adapter vos CV, leur contenu et celui de l&apos;offre
+              choisie sont transmis à <strong>Groq, Inc.</strong> (service
+              d&apos;IA, États-Unis), au moment du traitement uniquement. Nous ne revendons pas vos
+              données et ne les utilisons pas pour entraîner un modèle d&apos;IA.
+              Vous pouvez supprimer un CV ou votre compte entier (avec toutes
+              ses données) à tout moment depuis « Mon compte ».
+            </p>
+          </Section>
+
           <Section titre="Publicité (Google AdSense)">
             <p>
               Ce site affiche des publicités via <strong>Google
@@ -138,7 +157,9 @@ export default function PolitiqueConfidentialite() {
 
           <Section titre="Cookies">
             <p>
-              Ce site lui-même ne dépose aucun cookie de tracking. Les
+              Ce site lui-même ne dépose aucun cookie de tracking. Un cookie
+              de session strictement nécessaire est utilisé uniquement si vous
+              vous connectez à votre espace. Les
               cookies présents proviennent uniquement de Google AdSense
               (publicité). Le navigateur peut utiliser le stockage local
               (localStorage) pour mémoriser vos filtres sélectionnés, mais
@@ -151,6 +172,8 @@ export default function PolitiqueConfidentialite() {
               Les emails des abonnés à la newsletter sont conservés tant que
               l&apos;abonnement est actif. Les messages envoyés via le
               formulaire de contact sont conservés 12 mois puis supprimés.
+              Les comptes et les CV de l&apos;espace « Adapter mon CV » sont
+              conservés jusqu&apos;à leur suppression par l&apos;utilisateur.
             </p>
           </Section>
 

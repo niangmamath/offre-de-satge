@@ -220,6 +220,19 @@ export default async function OffreDetailPage(props: PageProps<"/offre/[slug]">)
             </svg>
           </a>
 
+          {offre.archivee ? null : (
+            <Link
+              href={`/mon-espace/adapter?offre=${encodeURIComponent(offre.slug)}`}
+              // nofollow : sinon Google découvre ~700 URL privées (une par
+              // offre) et y gaspille le temps d'exploration du site.
+              rel="nofollow"
+              prefetch={false}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border-2 border-indigo-200 bg-indigo-50 px-6 py-3 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
+            >
+              Adapter mon CV à cette offre avec l&apos;IA
+            </Link>
+          )}
+
           <div className="mt-3">
             <ShareButton titre={offre.poste} url={`${siteUrl}/offre/${offre.slug}`} />
           </div>

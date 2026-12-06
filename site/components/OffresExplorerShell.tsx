@@ -185,6 +185,12 @@ export default function OffresExplorerShell({
               <ChatIcon className="h-4 w-4 shrink-0" />
               Nous contacter
             </Link>
+            <Link
+              href="/adapter-mon-cv"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-indigo-700 shadow-sm transition hover:bg-indigo-50 sm:text-sm"
+            >
+              Adapter mon CV avec l&apos;IA
+            </Link>
           </div>
         </div>
       </header>
