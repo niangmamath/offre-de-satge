@@ -2,12 +2,13 @@ import { createHmac, timingSafeEqual } from "crypto";
 import type { Pool } from "pg";
 import { getPool } from "./pg";
 import { assurerSchema } from "./schema";
-import { DEBUT_MOIS, poolPremium } from "./premium";
-import { QUOTA_GRATUIT_MOIS } from "./premium-config";
+import { DEBUT_SEMAINE, poolPremium } from "./premium";
+import { QUOTA_GRATUIT_SEMAINE } from "./premium-config";
 import { siteUrl } from "./site-url";
 import {
   envoyerPremiumTermine,
   envoyerRappelExpiration,
+  envoyerRelanceEssentielEpuise,
   envoyerRelancePromo,
   envoyerRelanceQuota,
 } from "./mails-offres";
@@ -15,7 +16,8 @@ import {
 // Relances par email, lancées une fois par jour (cron Vercel) :
 // - service : Premium qui expire dans 3 jours ou moins, puis Premium terminé ;
 // - commercial (désinscription possible) : utilisateurs gratuits qui ont
-//   épuisé leur quota du mois ; utilisateurs gratuits actifs (1 fois/mois).
+//   épuisé leur quota de la semaine (1 fois/mois) ; abonnés Essentiel qui ont
+//   utilisé toutes leurs adaptations ; utilisateurs gratuits actifs (1 fois/mois).
 // Chaque relance n'est envoyée qu'une fois (table relances_envoyees, clé
 // unique) et jamais plus d'un email commercial par semaine et par personne.
 
@@ -95,11 +97,18 @@ function restriction(): string {
   return m ? ` AND e.email LIKE '${m.replace(/'/g, "''")}'` : "";
 }
 
-export type BilanRelances = { expiration: number; termine: number; quota: number; promo: number; echecs: number };
+export type BilanRelances = {
+  expiration: number;
+  termine: number;
+  quota: number;
+  essentiel: number;
+  promo: number;
+  echecs: number;
+};
 
 export async function executerRelances(max = 150): Promise<BilanRelances> {
   const p = await pool();
-  const bilan: BilanRelances = { expiration: 0, termine: 0, quota: 0, promo: 0, echecs: 0 };
+  const bilan: BilanRelances = { expiration: 0, termine: 0, quota: 0, essentiel: 0, promo: 0, echecs: 0 };
   let restant = max;
 
   /** Réserve la relance (clé unique) PUIS envoie ; annule la réservation si l'envoi échoue. */
@@ -152,19 +161,40 @@ export async function executerRelances(max = 150): Promise<BilanRelances> {
   );
   await traiter(fin.rows, false, (c) => envoyerPremiumTermine(c.email), "termine");
 
-  // 3. Gratuits ayant épuisé leur quota ce mois-ci.
+  // 3. Gratuits ayant épuisé leur quota de la semaine (au plus une fois par mois).
   const quota = await p.query<Cible>(
     `SELECT e.id, e.email, 'quota:' || ${MOIS} AS cle FROM etudiants e
      WHERE e.email_verifie AND e.relances_ok AND (e.premium_jusqua IS NULL OR e.premium_jusqua <= now())
        AND (SELECT count(*) FROM cv_documents d WHERE d.etudiant_id = e.id AND d.type = 'adapte'
-              AND d.statut <> 'erreur' AND d.cree_le >= ${DEBUT_MOIS}) >= ${QUOTA_GRATUIT_MOIS}
+              AND d.statut <> 'erreur' AND d.cree_le >= ${DEBUT_SEMAINE}) >= ${QUOTA_GRATUIT_SEMAINE}
        AND ${PAS_ENVOYEE(`'quota:' || ${MOIS}`)} AND ${PAS_DE_COMMERCIAL_RECENT}${restriction()}
      LIMIT $1`,
     [restant]
   );
   await traiter(quota.rows, true, (c) => envoyerRelanceQuota(c.email, lienDesinscription(c.id)), "quota");
 
-  // 4. Gratuits actifs (un CV prêt), inscrits depuis 3 jours, une fois par mois.
+  // 4. Abonnés Essentiel ayant utilisé toutes leurs adaptations (une fois par
+  //    période : la clé change si l'abonnement est renouvelé).
+  const ess = await p.query<Cible>(
+    `SELECT e.id, e.email, e.premium_jusqua AS jusqua,
+            'ess:' || to_char(e.premium_debut, 'YYYYMMDDHH24MISS') || ':' || e.premium_quota AS cle
+     FROM etudiants e
+     WHERE e.relances_ok AND e.premium_jusqua > now() + interval '3 days' AND e.premium_formule = 'essentiel'
+       AND (SELECT count(*) FROM cv_documents d WHERE d.etudiant_id = e.id AND d.type = 'adapte'
+              AND d.statut <> 'erreur' AND d.cree_le >= e.premium_debut) >= e.premium_quota
+       AND ${PAS_ENVOYEE(`'ess:' || to_char(e.premium_debut, 'YYYYMMDDHH24MISS') || ':' || e.premium_quota`)}
+       AND ${PAS_DE_COMMERCIAL_RECENT}${restriction()}
+     LIMIT $1`,
+    [restant]
+  );
+  await traiter(
+    ess.rows,
+    true,
+    (c) => envoyerRelanceEssentielEpuise(c.email, new Date(c.jusqua as Date).toISOString(), lienDesinscription(c.id)),
+    "essentiel"
+  );
+
+  // 5. Gratuits actifs (un CV prêt), inscrits depuis 3 jours, une fois par mois.
   const promo = await p.query<Cible>(
     `SELECT e.id, e.email, 'promo:' || ${MOIS} AS cle FROM etudiants e
      WHERE e.email_verifie AND e.relances_ok AND (e.premium_jusqua IS NULL OR e.premium_jusqua <= now())

@@ -104,7 +104,7 @@ export default function PolitiqueConfidentialite() {
               ses données) à tout moment depuis « Mon compte ».
             </p>
             <p className="mt-2">
-              Si vous souscrivez au Pack Premium ou au service « On postule
+              Si vous souscrivez à une offre Premium (Essentiel ou Illimité) ou au service « On postule
               pour vous », le paiement est convenu par WhatsApp ; nous
               conservons la date et le montant de l&apos;activation pour notre
               comptabilité. Nous ne recevons aucune donnée de carte bancaire.

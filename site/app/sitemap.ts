@@ -28,6 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${siteUrl}/stages/pfe-2027`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${siteUrl}/entreprises`, lastModified: now, changeFrequency: "weekly", priority: 0.6 },
     { url: `${siteUrl}/adapter-mon-cv`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${siteUrl}/tarifs`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${siteUrl}/contact`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${siteUrl}/mentions-legales`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${siteUrl}/politique-confidentialite`, changeFrequency: "yearly", priority: 0.3 },

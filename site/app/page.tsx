@@ -159,6 +159,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
             </Link>
           </p>
           <p>
+            <Link href="/tarifs" className="hover:text-gray-600">
+              Nos offres
+            </Link>
+            {" · "}
             <Link href="/mentions-legales" className="hover:text-gray-600">
               Mentions légales
             </Link>

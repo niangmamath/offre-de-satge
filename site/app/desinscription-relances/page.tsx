@@ -18,7 +18,7 @@ export default async function Page(props: PageProps<"/desinscription-relances">)
     <PageCompte titre="Rappels par email" sousTitre="Stages au Maroc">
       {etat === "ok" ? (
         <p className="text-sm text-gray-700">
-          C&apos;est fait : vous ne recevrez plus nos rappels et offres. Les emails liés à votre compte (sécurité, Pack
+          C&apos;est fait : vous ne recevrez plus nos rappels et offres. Les emails liés à votre compte (sécurité, abonnement
           en cours) restent envoyés.
         </p>
       ) : etat === "erreur" || !e || !t ? (

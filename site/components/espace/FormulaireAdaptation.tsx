@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import DomainesDropdown from "@/components/DomainesDropdown";
 import { DOMAINES_NEWSLETTER } from "@/lib/newsletter-domaines";
-import { NOM_PACK, PACK_PRIX_MAD, QUOTA_GRATUIT_MOIS, type StatutPremium } from "@/lib/premium-config";
+import { FORMULES, QUOTA_GRATUIT_SEMAINE, type StatutPremium } from "@/lib/premium-config";
 import { boutonPrincipal, boutonSecondaire, champ, envoyer, Erreur } from "./ui";
 
 type Base = { id: string; titre: string };
@@ -63,7 +63,7 @@ export default function FormulaireAdaptation({
 
   const [erreur, setErreur] = useState("");
   const [loading, setLoading] = useState(false);
-  const [quotaEpuise, setQuotaEpuise] = useState(!statut.premium && statut.restantes === 0);
+  const [quotaEpuise, setQuotaEpuise] = useState(!statut.peutAdapter);
   const premierRendu = useRef(true);
 
   async function choisir(slug: string) {
@@ -320,13 +320,31 @@ export default function FormulaireAdaptation({
       <Erreur message={erreur} />
       {quotaEpuise ? (
         <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900">
-          <p className="font-semibold">Vous avez utilisé vos {QUOTA_GRATUIT_MOIS} adaptations gratuites de ce mois-ci.</p>
-          <p className="mt-1">
-            Avec le {NOM_PACK} ({PACK_PRIX_MAD} MAD pour 30 jours), adaptez votre CV à autant d&apos;offres que vous voulez
-            et obtenez une lettre de motivation pour chacune.
-          </p>
+          {statut.formule === "essentiel" ? (
+            <>
+              <p className="font-semibold">
+                Vous avez utilisé les {FORMULES.essentiel.adaptations} adaptations de votre offre {FORMULES.essentiel.nom}{" "}
+                et vos {QUOTA_GRATUIT_SEMAINE} adaptations gratuites de la semaine.
+              </p>
+              <p className="mt-1">
+                Passez à l&apos;offre {FORMULES.illimite.nom} ({FORMULES.illimite.prix} MAD) : illimité dès maintenant, et vos
+                jours restants sont conservés.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="font-semibold">
+                Vous avez utilisé vos {QUOTA_GRATUIT_SEMAINE} adaptations gratuites de la semaine (elles reviennent lundi).
+              </p>
+              <p className="mt-1">
+                Pour continuer dès maintenant, avec une lettre de motivation pour chaque offre : {FORMULES.essentiel.nom}{" "}
+                ({FORMULES.essentiel.prix} MAD, {FORMULES.essentiel.adaptations} CV) ou {FORMULES.illimite.nom} (
+                {FORMULES.illimite.prix} MAD, illimité), pour 30 jours.
+              </p>
+            </>
+          )}
           <Link href="/mon-espace/premium" className={`${boutonPrincipal} mt-3`}>
-            Découvrir le {NOM_PACK}
+            Voir les offres
           </Link>
         </div>
       ) : (
@@ -334,14 +352,19 @@ export default function FormulaireAdaptation({
           <button type="submit" disabled={loading || !baseId || (mode === "site" && !choisie)} className={boutonPrincipal}>
             {loading ? "Lancement…" : "Adapter mon CV"}
           </button>
-          {statut.premium ? (
-            <p className="text-xs font-medium text-emerald-700">{NOM_PACK} actif : adaptations illimitées.</p>
+          {statut.formule === "illimite" ? (
+            <p className="text-xs font-medium text-emerald-700">Offre {FORMULES.illimite.nom} active : adaptations illimitées.</p>
+          ) : statut.formule === "essentiel" && (statut.packRestantes ?? 0) > 0 ? (
+            <p className="text-xs font-medium text-emerald-700">
+              Offre {FORMULES.essentiel.nom} : {statut.packRestantes} adaptation{statut.packRestantes === 1 ? "" : "s"} restante
+              {statut.packRestantes === 1 ? "" : "s"}.
+            </p>
           ) : (
             <p className="text-xs text-gray-600">
-              {statut.restantes} adaptation{statut.restantes === 1 ? "" : "s"} gratuite{statut.restantes === 1 ? "" : "s"}{" "}
-              restante{statut.restantes === 1 ? "" : "s"} ce mois-ci ·{" "}
+              {statut.restantesSemaine} adaptation{statut.restantesSemaine === 1 ? "" : "s"} gratuite
+              {statut.restantesSemaine === 1 ? "" : "s"} restante{statut.restantesSemaine === 1 ? "" : "s"} cette semaine ·{" "}
               <Link href="/mon-espace/premium" className="font-medium text-indigo-600 hover:underline">
-                illimité avec le {NOM_PACK}
+                plus avec une offre Premium
               </Link>
             </p>
           )}

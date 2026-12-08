@@ -191,6 +191,12 @@ export default function OffresExplorerShell({
             >
               Adapter mon CV avec l&apos;IA
             </Link>
+            <Link
+              href="/tarifs"
+              className="inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-3 py-1 text-xs font-semibold text-gray-900 shadow-sm transition hover:bg-amber-200 sm:text-sm"
+            >
+              Nos offres · dès 0 MAD
+            </Link>
           </div>
         </div>
       </header>

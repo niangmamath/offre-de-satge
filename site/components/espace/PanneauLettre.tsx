@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { lettreEnTexte, normaliserLettre, type Lettre } from "@/lib/lettre-types";
-import { NOM_PACK, PACK_PRIX_MAD } from "@/lib/premium-config";
+import { FORMULES } from "@/lib/premium-config";
 import { boutonPrincipal, boutonSecondaire, champ, envoyer, Erreur } from "./ui";
 
 /** Lettre de motivation d'un CV adapté : génération (Pack Premium), édition, PDF. */
@@ -85,7 +85,7 @@ export default function PanneauLettre({
             Obtenez une lettre de motivation rédigée pour cette offre à partir de votre parcours réel, modifiable et en PDF.
           </p>
           <Link href="/mon-espace/premium" className={`${boutonPrincipal} mt-3`}>
-            Inclus dans le {NOM_PACK} ({PACK_PRIX_MAD} MAD)
+            Inclus dans les offres Premium, dès {FORMULES.essentiel.prix} MAD
           </Link>
         </div>
       ) : !lettre ? (

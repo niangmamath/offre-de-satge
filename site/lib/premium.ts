@@ -2,16 +2,21 @@ import type { Pool, PoolClient } from "pg";
 import { getPool } from "./pg";
 import { assurerSchema } from "./schema";
 import { ensureSchemaEtudiants } from "./etudiants";
-import { PACK_DUREE_JOURS, PACK_PRIX_MAD, QUOTA_GRATUIT_MOIS, type StatutPremium } from "./premium-config";
+import { DUREE_JOURS, FORMULES, QUOTA_GRATUIT_SEMAINE, type Formule, type StatutPremium } from "./premium-config";
 
-// Pack Premium : 3 adaptations gratuites par mois, puis Pack de 30 jours
-// (adaptations illimitées + lettres de motivation), sans renouvellement
-// automatique. L'étudiant écrit sur WhatsApp et paie ; l'administrateur
+// Abonnements : 3 adaptations gratuites par semaine ; Essentiel (30
+// adaptations sur 30 jours) ou Illimité (30 jours), avec lettres de
+// motivation, sans renouvellement automatique. L'étudiant écrit sur WhatsApp et paie ; l'administrateur
 // active l'accès depuis l'admin. La table `paiements` garde l'historique
 // des activations (et le chiffre d'affaires).
 
 const SCHEMA = [
   "ALTER TABLE etudiants ADD COLUMN IF NOT EXISTS premium_jusqua TIMESTAMPTZ",
+  // Formule de l'abonnement en cours (NULL = ancien Pack, traité comme Illimité),
+  // nombre d'adaptations incluses (NULL = illimité) et début du décompte.
+  "ALTER TABLE etudiants ADD COLUMN IF NOT EXISTS premium_formule TEXT",
+  "ALTER TABLE etudiants ADD COLUMN IF NOT EXISTS premium_quota INTEGER",
+  "ALTER TABLE etudiants ADD COLUMN IF NOT EXISTS premium_debut TIMESTAMPTZ",
   `CREATE TABLE IF NOT EXISTS paiements (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       etudiant_id UUID NOT NULL REFERENCES etudiants(id) ON DELETE CASCADE,
@@ -39,23 +44,45 @@ export async function poolPremium(): Promise<Pool> {
 /** Début du mois en cours, heure du Maroc (SQL). */
 export const DEBUT_MOIS = "(date_trunc('month', now() AT TIME ZONE 'Africa/Casablanca') AT TIME ZONE 'Africa/Casablanca')";
 
+/** Début de la semaine en cours (lundi 0 h, heure du Maroc), en SQL. */
+export const DEBUT_SEMAINE =
+  "(date_trunc('week', now() AT TIME ZONE 'Africa/Casablanca') AT TIME ZONE 'Africa/Casablanca')";
+
+const ADAPTATIONS = `SELECT count(*) FROM cv_documents d
+  WHERE d.etudiant_id = e.id AND d.type = 'adapte' AND d.statut <> 'erreur'`;
+
 /** Statut à partir d'une connexion (utilisable dans une transaction). */
 export async function statutPremiumAvec(c: Pool | PoolClient, etudiantId: string): Promise<StatutPremium> {
-  const { rows } = await c.query<{ jusqua: Date | null; utilisees: string }>(
+  const { rows } = await c.query<{
+    jusqua: Date | null;
+    formule: string;
+    quota: number | null;
+    semaine: string;
+    pack: string;
+  }>(
     `SELECT CASE WHEN e.premium_jusqua > now() THEN e.premium_jusqua END AS jusqua,
-            (SELECT count(*) FROM cv_documents d
-              WHERE d.etudiant_id = e.id AND d.type = 'adapte' AND d.statut <> 'erreur'
-                AND d.cree_le >= ${DEBUT_MOIS}) AS utilisees
+            COALESCE(e.premium_formule, 'illimite') AS formule, e.premium_quota AS quota,
+            (${ADAPTATIONS} AND d.cree_le >= ${DEBUT_SEMAINE}) AS semaine,
+            (${ADAPTATIONS} AND d.cree_le >= COALESCE(e.premium_debut, '-infinity'::timestamptz)) AS pack
      FROM etudiants e WHERE e.id = $1`,
     [etudiantId]
   );
-  const jusqua = rows[0]?.jusqua ?? null;
-  const utiliseesMois = Number(rows[0]?.utilisees ?? 0);
+  const r = rows[0];
+  const jusqua = r?.jusqua ?? null;
+  const formule: Formule | null = jusqua ? (r.formule === "essentiel" ? "essentiel" : "illimite") : null;
+  const utiliseesSemaine = Number(r?.semaine ?? 0);
+  const restantesSemaine = Math.max(0, QUOTA_GRATUIT_SEMAINE - utiliseesSemaine);
+  const packRestantes =
+    formule === "essentiel" ? Math.max(0, (r.quota ?? FORMULES.essentiel.adaptations ?? 0) - Number(r.pack)) : null;
   return {
-    premium: jusqua !== null,
+    premium: formule !== null,
+    formule,
     jusqua: jusqua ? new Date(jusqua).toISOString() : null,
-    utiliseesMois,
-    restantes: jusqua ? null : Math.max(0, QUOTA_GRATUIT_MOIS - utiliseesMois),
+    packRestantes,
+    utiliseesSemaine,
+    restantesSemaine,
+    // Les abonnés Essentiel gardent toujours au minimum le quota gratuit.
+    peutAdapter: formule === "illimite" || (packRestantes ?? 0) > 0 || restantesSemaine > 0,
   };
 }
 
@@ -76,16 +103,20 @@ export type EtudiantAdmin = {
   nom: string | null;
   cree_le: string;
   premium_jusqua: string | null;
-  adaptations_mois: number;
+  formule: Formule | null;
+  /** Essentiel : adaptations restantes sur l'abonnement. */
+  pack_restantes: number | null;
+  adaptations_semaine: number;
   adaptations_total: number;
 };
 
 const SELECT_ETUDIANT_ADMIN = `
   SELECT e.id, e.email, e.nom, e.cree_le, e.premium_jusqua,
-         (SELECT count(*)::int FROM cv_documents d WHERE d.etudiant_id = e.id AND d.type = 'adapte'
-            AND d.statut <> 'erreur' AND d.cree_le >= ${DEBUT_MOIS}) AS adaptations_mois,
-         (SELECT count(*)::int FROM cv_documents d WHERE d.etudiant_id = e.id AND d.type = 'adapte'
-            AND d.statut <> 'erreur') AS adaptations_total
+         CASE WHEN e.premium_jusqua > now() THEN COALESCE(e.premium_formule, 'illimite') END AS formule,
+         CASE WHEN e.premium_jusqua > now() AND e.premium_formule = 'essentiel'
+              THEN GREATEST(0, e.premium_quota - (${ADAPTATIONS} AND d.cree_le >= e.premium_debut))::int END AS pack_restantes,
+         (${ADAPTATIONS} AND d.cree_le >= ${DEBUT_SEMAINE})::int AS adaptations_semaine,
+         (${ADAPTATIONS})::int AS adaptations_total
   FROM etudiants e`;
 
 /** Recherche par email (partiel) ; sans recherche : derniers inscrits. */
@@ -109,36 +140,63 @@ export async function listerPremiumActifs(): Promise<EtudiantAdmin[]> {
   return rows;
 }
 
-export type StatsPremium = { actifs: number; inscrits: number; encaisseMois: number; encaisseTotal: number };
+export type StatsPremium = {
+  essentiel: number;
+  illimite: number;
+  inscrits: number;
+  encaisseMois: number;
+  encaisseTotal: number;
+};
 
 export async function statsPremium(): Promise<StatsPremium> {
   const p = await poolPremium();
-  const { rows } = await p.query<{ actifs: string; inscrits: string; mois: string; total: string }>(
-    `SELECT (SELECT count(*) FROM etudiants WHERE premium_jusqua > now()) AS actifs,
+  const { rows } = await p.query<{ essentiel: string; illimite: string; inscrits: string; mois: string; total: string }>(
+    `SELECT (SELECT count(*) FROM etudiants WHERE premium_jusqua > now() AND premium_formule = 'essentiel') AS essentiel,
+            (SELECT count(*) FROM etudiants WHERE premium_jusqua > now()
+               AND COALESCE(premium_formule, 'illimite') = 'illimite') AS illimite,
             (SELECT count(*) FROM etudiants WHERE email_verifie) AS inscrits,
             (SELECT COALESCE(sum(montant), 0) FROM paiements
               WHERE statut = 'valide' AND traite_le >= ${DEBUT_MOIS}) AS mois,
             (SELECT COALESCE(sum(montant), 0) FROM paiements WHERE statut = 'valide') AS total`
   );
   const r = rows[0];
-  return { actifs: Number(r.actifs), inscrits: Number(r.inscrits), encaisseMois: Number(r.mois), encaisseTotal: Number(r.total) };
+  return {
+    essentiel: Number(r.essentiel),
+    illimite: Number(r.illimite),
+    inscrits: Number(r.inscrits),
+    encaisseMois: Number(r.mois),
+    encaisseTotal: Number(r.total),
+  };
 }
 
-/** Active (ou prolonge) le Pack de 30 jours, à partir de sa fin actuelle s'il
- * est encore actif, et l'enregistre dans l'historique des paiements. */
+/** Active ou renouvelle un abonnement de 30 jours et l'enregistre dans
+ * l'historique des paiements :
+ * - même formule encore active : +30 jours (Essentiel : +30 adaptations,
+ *   les adaptations restantes sont conservées) ;
+ * - Essentiel actif -> Illimité : +30 jours après la fin actuelle ;
+ * - sinon (aucun abonnement, ou Illimité -> Essentiel) : 30 jours à partir
+ *   d'aujourd'hui. */
 export async function accorderPremium(
   etudiantId: string,
+  formule: Formule,
   note: string
 ): Promise<{ email: string; jusqua: string } | null> {
   const p = await poolPremium();
   const client = await p.connect();
+  const meme = "premium_jusqua > now() AND COALESCE(premium_formule, 'illimite') = $2";
   try {
     await client.query("BEGIN");
     const e = await client.query<{ email: string; premium_jusqua: Date }>(
-      `UPDATE etudiants
-       SET premium_jusqua = GREATEST(COALESCE(premium_jusqua, now()), now()) + ($2 || ' days')::interval
+      `UPDATE etudiants SET
+         premium_quota = CASE WHEN $2 = 'illimite' THEN NULL
+                              WHEN ${meme} THEN COALESCE(premium_quota, 0) + $3
+                              ELSE $3 END,
+         premium_debut = CASE WHEN ${meme} THEN COALESCE(premium_debut, now()) ELSE now() END,
+         premium_jusqua = CASE WHEN premium_jusqua > now() AND (COALESCE(premium_formule, 'illimite') = $2 OR $2 = 'illimite')
+                               THEN premium_jusqua ELSE now() END + ($4 || ' days')::interval,
+         premium_formule = $2
        WHERE id = $1 RETURNING email, premium_jusqua`,
-      [etudiantId, String(PACK_DUREE_JOURS)]
+      [etudiantId, formule, FORMULES.essentiel.adaptations, String(DUREE_JOURS)]
     );
     if (!e.rows[0]) {
       await client.query("ROLLBACK");
@@ -146,8 +204,8 @@ export async function accorderPremium(
     }
     await client.query(
       `INSERT INTO paiements (etudiant_id, montant, moyen, reference, note, statut, traite_le)
-       VALUES ($1, $2, 'whatsapp', 'premium', NULLIF($3, ''), 'valide', now())`,
-      [etudiantId, PACK_PRIX_MAD, note]
+       VALUES ($1, $2, 'whatsapp', $3, NULLIF($4, ''), 'valide', now())`,
+      [etudiantId, FORMULES[formule].prix, `premium:${formule}`, note]
     );
     await client.query("COMMIT");
     return { email: e.rows[0].email, jusqua: new Date(e.rows[0].premium_jusqua).toISOString() };

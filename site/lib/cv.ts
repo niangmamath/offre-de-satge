@@ -3,7 +3,7 @@ import { getPool } from "./pg";
 import { ensureSchemaEtudiants } from "./etudiants";
 import { assurerSchema } from "./schema";
 import { preparerPremium, statutPremiumAvec } from "./premium";
-import { QUOTA_GRATUIT_MOIS } from "./premium-config";
+import { FORMULES, LIMITE_CV_PAR_JOUR, QUOTA_GRATUIT_SEMAINE, type StatutPremium } from "./premium-config";
 import type { Lettre } from "./lettre-types";
 import { IAErreur } from "./ia";
 import { adapterCV, extraireCV } from "./cv-ia";
@@ -33,7 +33,7 @@ const ATTENTE_MAX_MINUTES = 30;
 const VERROU_MINUTES = 4;
 const PARALLELE = Number(process.env.IA_PARALLELE || 6);
 export const LIMITE_EN_COURS_PAR_ETUDIANT = 3;
-export const LIMITE_CREATIONS_PAR_JOUR = 30;
+export const LIMITE_CREATIONS_PAR_JOUR = LIMITE_CV_PAR_JOUR;
 export const MAX_DOCUMENTS = 200;
 
 const TABLE_SQL = [
@@ -139,8 +139,11 @@ export async function creerBase(
   return { id: rows[0].id };
 }
 
-const refusQuota = (): CreationRefus => ({
-  refus: `Vous avez utilisé vos ${QUOTA_GRATUIT_MOIS} adaptations gratuites de ce mois-ci. Passez au Pack Premium pour continuer sans limite.`,
+const refusQuota = (statut: StatutPremium): CreationRefus => ({
+  refus:
+    statut.formule === "essentiel"
+      ? `Vous avez utilisé les ${FORMULES.essentiel.adaptations} adaptations de votre offre Essentiel et vos ${QUOTA_GRATUIT_SEMAINE} adaptations gratuites de la semaine. Passez à l'offre Illimité pour continuer.`
+      : `Vous avez utilisé vos ${QUOTA_GRATUIT_SEMAINE} adaptations gratuites de la semaine (elles reviennent lundi). Passez à une offre Premium pour continuer dès maintenant.`,
   premiumRequis: true,
 });
 
@@ -161,21 +164,21 @@ export async function creerAdaptation(
   // contrôle définitif, à l'abri des clics simultanés, est refait plus bas).
   await preparerPremium();
   const avant = await statutPremiumAvec(p, etudiantId);
-  if (!avant.premium && (avant.restantes ?? 0) <= 0) return refusQuota();
+  if (!avant.peutAdapter) return refusQuota(avant);
   const refus = await verifierLimites(p, etudiantId);
   if (refus) return refus;
   const titre = `${offre.titre}${offre.entreprise ? ` — ${offre.entreprise}` : ""}`.slice(0, 200);
 
   // Vérification du quota gratuit ET insertion dans la même transaction,
-  // verrouillée par étudiant : deux clics simultanés ne dépassent pas 3.
+  // verrouillée par étudiant : deux clics simultanés ne dépassent pas le quota.
   const client = await p.connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`quota:${etudiantId}`]);
     const statut = await statutPremiumAvec(client, etudiantId);
-    if (!statut.premium && (statut.restantes ?? 0) <= 0) {
+    if (!statut.peutAdapter) {
       await client.query("ROLLBACK");
-      return refusQuota();
+      return refusQuota(statut);
     }
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO cv_documents (etudiant_id, type, base_id, titre, offre_slug, offre_titre, offre_entreprise, offre_texte)

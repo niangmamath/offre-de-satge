@@ -2,13 +2,13 @@ import { getTransport, fromAddress } from "./mailer";
 import { siteUrl } from "./site-url";
 import { cadre } from "./mails-etudiants";
 import {
-  NOM_PACK,
-  PACK_DUREE_JOURS,
-  PACK_PRIX_MAD,
-  QUOTA_GRATUIT_MOIS,
+  DUREE_JOURS,
+  FORMULES,
+  QUOTA_GRATUIT_SEMAINE,
   SERVICE_CANDIDATURES,
   SERVICE_NOM,
   SERVICE_PRIX_MAD,
+  type Formule,
 } from "./premium-config";
 
 // Emails des offres payantes : activation, service de candidatures, relances.
@@ -30,53 +30,69 @@ async function envoyer(to: string, subject: string, text: string, html: string, 
   await t.sendMail({ from: fromAddress(), to, subject, text, html, headers });
 }
 
-// --- Pack Premium --------------------------------------------------------------
+// --- Abonnements Premium -------------------------------------------------------
 
-export async function envoyerActivationPremium(email: string, jusqua: string) {
+const ESS = FORMULES.essentiel;
+const ILL = FORMULES.illimite;
+const LIEN_OFFRES = `${siteUrl}/mon-espace/premium`;
+/** Rappel des deux formules, en HTML. */
+const FORMULES_HTML = `<ul>
+  <li><strong>${ESS.nom}</strong> — ${ESS.prix} MAD : ${ESS.adaptations} adaptations de CV sur ${DUREE_JOURS} jours + lettres de motivation ;</li>
+  <li><strong>${ILL.nom}</strong> — ${ILL.prix} MAD : adaptations illimitées pendant ${DUREE_JOURS} jours + lettres de motivation.</li>
+</ul>
+<p style="color:#666;font-size:13px;">Sans engagement : aucun renouvellement automatique.</p>`;
+const FORMULES_TEXTE = `${ESS.nom} ${ESS.prix} MAD (${ESS.adaptations} adaptations / ${DUREE_JOURS} jours) ou ${ILL.nom} ${ILL.prix} MAD (illimité / ${DUREE_JOURS} jours)`;
+
+export async function envoyerActivationPremium(email: string, jusqua: string, formule: Formule) {
   const lien = `${siteUrl}/mon-espace/adapter`;
+  const nom = FORMULES[formule].nom;
+  const contenu =
+    formule === "essentiel"
+      ? `vos adaptations de CV (${ESS.adaptations} par période de ${DUREE_JOURS} jours) et une lettre de motivation pour chaque offre`
+      : "des adaptations de CV illimitées et une lettre de motivation pour chaque offre";
   await envoyer(
     email,
-    `Votre ${NOM_PACK} est activé — Stages au Maroc`,
-    `Merci ! Votre ${NOM_PACK} est actif jusqu'au ${dateFr(jusqua)} : adaptations illimitées et lettres de motivation. ${lien}`,
+    `Votre offre ${nom} est activée — Stages au Maroc`,
+    `Merci ! Votre offre ${nom} est active jusqu'au ${dateFr(jusqua)} : ${contenu}. ${lien}`,
     cadre(
-      `Votre ${NOM_PACK} est activé`,
-      `<p>Merci ! Votre ${NOM_PACK} est actif jusqu'au <strong>${dateFr(jusqua)}</strong>.</p>
-       <p>Adaptez votre CV à autant d'offres que vous voulez et générez une lettre de motivation pour chacune.</p>
+      `Votre offre ${nom} est activée`,
+      `<p>Merci ! Votre offre <strong>${nom}</strong> est active jusqu'au <strong>${dateFr(jusqua)}</strong>.</p>
+       <p>Vous avez accès à ${contenu}. Le nombre d'adaptations restantes s'affiche dans votre espace.</p>
        ${bouton(lien, "Adapter mon CV")}
-       <p style="color:#666;font-size:13px;">Le Pack ne se renouvelle pas automatiquement : nous vous préviendrons avant la fin.</p>`,
+       <p style="color:#666;font-size:13px;">Votre offre ne se renouvelle pas automatiquement : nous vous préviendrons avant la fin.</p>`,
       PIED_SERVICE
     )
   );
 }
 
 export async function envoyerRappelExpiration(email: string, jusqua: string, jours: number) {
-  const lien = `${siteUrl}/mon-espace/premium`;
   const quand = jours <= 1 ? "demain" : `dans ${jours} jours`;
   await envoyer(
     email,
-    `Votre ${NOM_PACK} se termine ${quand}`,
-    `Votre ${NOM_PACK} se termine le ${dateFr(jusqua)}. Pour continuer sans limite (${PACK_PRIX_MAD} MAD / ${PACK_DUREE_JOURS} jours) : ${lien}`,
+    `Votre offre Premium se termine ${quand}`,
+    `Votre offre Premium se termine le ${dateFr(jusqua)}. Pour continuer : ${FORMULES_TEXTE}. ${LIEN_OFFRES}`,
     cadre(
-      `Votre ${NOM_PACK} se termine ${quand}`,
-      `<p>Votre ${NOM_PACK} prend fin le <strong>${dateFr(jusqua)}</strong>. Ensuite, vous repasserez à ${QUOTA_GRATUIT_MOIS} adaptations gratuites par mois, sans lettre de motivation.</p>
-       <p>Vous êtes en pleine recherche ? Prolongez de ${PACK_DUREE_JOURS} jours pour ${PACK_PRIX_MAD} MAD : les jours restants sont conservés.</p>
-       ${bouton(lien, "Prolonger mon Pack")}`,
+      `Votre offre Premium se termine ${quand}`,
+      `<p>Votre offre Premium prend fin le <strong>${dateFr(jusqua)}</strong>. Ensuite, vous repasserez à ${QUOTA_GRATUIT_SEMAINE} adaptations gratuites par semaine, sans lettre de motivation.</p>
+       <p>Vous êtes en pleine recherche ? Renouvelez avant la fin : les jours restants (et, pour l'offre ${ESS.nom}, les adaptations restantes) sont conservés.</p>
+       ${FORMULES_HTML}
+       ${bouton(LIEN_OFFRES, "Renouveler mon offre")}`,
       PIED_SERVICE
     )
   );
 }
 
 export async function envoyerPremiumTermine(email: string) {
-  const lien = `${siteUrl}/mon-espace/premium`;
   await envoyer(
     email,
-    `Votre ${NOM_PACK} est terminé`,
-    `Votre ${NOM_PACK} est arrivé à son terme. Vos CV et lettres restent disponibles. Pour le réactiver : ${lien}`,
+    "Votre offre Premium est terminée",
+    `Votre offre Premium est arrivée à son terme. Vos CV et lettres restent disponibles. Pour la réactiver : ${FORMULES_TEXTE}. ${LIEN_OFFRES}`,
     cadre(
-      `Votre ${NOM_PACK} est terminé`,
-      `<p>Votre ${NOM_PACK} est arrivé à son terme. Vos CV et vos lettres restent disponibles dans votre espace.</p>
-       <p>Il vous reste ${QUOTA_GRATUIT_MOIS} adaptations gratuites par mois. Pour continuer sans limite, réactivez-le quand vous voulez.</p>
-       ${bouton(lien, "Réactiver mon Pack")}`,
+      "Votre offre Premium est terminée",
+      `<p>Votre offre Premium est arrivée à son terme. Vos CV et vos lettres restent disponibles dans votre espace.</p>
+       <p>Vous gardez ${QUOTA_GRATUIT_SEMAINE} adaptations gratuites par semaine. Pour aller plus loin, réactivez une offre quand vous voulez :</p>
+       ${FORMULES_HTML}
+       ${bouton(LIEN_OFFRES, "Voir les offres")}`,
       PIED_SERVICE
     )
   );
@@ -85,17 +101,33 @@ export async function envoyerPremiumTermine(email: string) {
 // --- Relances commerciales (désinscription possible) ------------------------------
 
 export async function envoyerRelanceQuota(email: string, lienDesinscription: string) {
-  const lien = `${siteUrl}/mon-espace/premium`;
   await envoyer(
     email,
-    "Vos adaptations gratuites du mois sont utilisées",
-    `Vous avez utilisé vos ${QUOTA_GRATUIT_MOIS} adaptations gratuites ce mois-ci. Avec le ${NOM_PACK} (${PACK_PRIX_MAD} MAD / ${PACK_DUREE_JOURS} jours) : adaptations illimitées et lettre de motivation pour chaque offre. ${lien}\n\nNe plus recevoir ces rappels : ${lienDesinscription}`,
+    "Vos adaptations gratuites de la semaine sont utilisées",
+    `Vous avez utilisé vos ${QUOTA_GRATUIT_SEMAINE} adaptations gratuites de la semaine (elles reviennent lundi). Pour continuer dès maintenant, avec une lettre de motivation pour chaque offre : ${FORMULES_TEXTE}. ${LIEN_OFFRES}\n\nNe plus recevoir ces rappels : ${lienDesinscription}`,
     cadre(
-      "Continuez à postuler sans limite",
-      `<p>Vous avez utilisé vos <strong>${QUOTA_GRATUIT_MOIS} adaptations gratuites</strong> de ce mois-ci. Bravo pour ces candidatures !</p>
-       <p>Avec le <strong>${NOM_PACK}</strong> (${PACK_PRIX_MAD} MAD pour ${PACK_DUREE_JOURS} jours, sans engagement) :</p>
-       <ul><li>adaptations de CV illimitées ;</li><li>une lettre de motivation rédigée pour chaque offre.</li></ul>
-       ${bouton(lien, `Découvrir le ${NOM_PACK}`)}`,
+      "Continuez à postuler dès aujourd'hui",
+      `<p>Vous avez utilisé vos <strong>${QUOTA_GRATUIT_SEMAINE} adaptations gratuites</strong> de la semaine. Bravo pour ces candidatures !</p>
+       <p>Elles reviennent lundi. Pour ne pas attendre, et obtenir une lettre de motivation pour chaque offre :</p>
+       ${FORMULES_HTML}
+       ${bouton(LIEN_OFFRES, "Comparer les offres")}`,
+      piedCommercial(lienDesinscription)
+    ),
+    { "List-Unsubscribe": `<${lienDesinscription}>` }
+  );
+}
+
+/** Abonné Essentiel qui a utilisé toutes ses adaptations avant la fin. */
+export async function envoyerRelanceEssentielEpuise(email: string, jusqua: string, lienDesinscription: string) {
+  await envoyer(
+    email,
+    `Vos ${ESS.adaptations} adaptations ${ESS.nom} sont utilisées`,
+    `Vous avez utilisé les ${ESS.adaptations} adaptations de votre offre ${ESS.nom} (active jusqu'au ${dateFr(jusqua)}). Vous gardez ${QUOTA_GRATUIT_SEMAINE} adaptations gratuites par semaine. Pour continuer sans limite : ${ILL.nom} ${ILL.prix} MAD, illimité jusqu'à la fin de votre offre actuelle puis ${DUREE_JOURS} jours de plus. ${LIEN_OFFRES}\n\nNe plus recevoir ces rappels : ${lienDesinscription}`,
+    cadre(
+      "Vous postulez beaucoup : passez à l'Illimité",
+      `<p>Vous avez utilisé les <strong>${ESS.adaptations} adaptations</strong> de votre offre ${ESS.nom}, active jusqu'au ${dateFr(jusqua)}. Vous gardez ${QUOTA_GRATUIT_SEMAINE} adaptations gratuites par semaine.</p>
+       <p>Avec l'offre <strong>${ILL.nom}</strong> (${ILL.prix} MAD), vos adaptations deviennent illimitées <strong>dès maintenant</strong>, jusqu'à la fin de votre offre actuelle, puis pendant ${DUREE_JOURS} jours de plus.</p>
+       ${bouton(LIEN_OFFRES, `Passer à l'offre ${ILL.nom}`)}`,
       piedCommercial(lienDesinscription)
     ),
     { "List-Unsubscribe": `<${lienDesinscription}>` }
@@ -103,17 +135,17 @@ export async function envoyerRelanceQuota(email: string, lienDesinscription: str
 }
 
 export async function envoyerRelancePromo(email: string, lienDesinscription: string) {
-  const lienPremium = `${siteUrl}/mon-espace/premium`;
   const lienService = `${siteUrl}/mon-espace/candidatures`;
   await envoyer(
     email,
     "Multipliez vos candidatures ce mois-ci",
-    `Nouvelles offres de stage chaque jour. ${NOM_PACK} : adaptations illimitées + lettres de motivation (${PACK_PRIX_MAD} MAD / ${PACK_DUREE_JOURS} jours) : ${lienPremium}. Pas le temps ? « ${SERVICE_NOM} » : ${SERVICE_CANDIDATURES} candidatures envoyées pour vous (${SERVICE_PRIX_MAD} MAD) : ${lienService}\n\nNe plus recevoir ces rappels : ${lienDesinscription}`,
+    `Nouvelles offres de stage chaque jour. Avec une offre Premium, un CV adapté et une lettre de motivation pour chaque offre : ${FORMULES_TEXTE}. ${LIEN_OFFRES}. Pas le temps ? « ${SERVICE_NOM} » : ${SERVICE_CANDIDATURES} candidatures envoyées pour vous (${SERVICE_PRIX_MAD} MAD) : ${lienService}\n\nNe plus recevoir ces rappels : ${lienDesinscription}`,
     cadre(
       "Multipliez vos candidatures",
-      `<p>De nouvelles offres de stage arrivent chaque jour sur Stages au Maroc. Plus vous postulez avec un CV ciblé, plus vous décrochez d'entretiens.</p>
-       <p><strong>${NOM_PACK}</strong> — ${PACK_PRIX_MAD} MAD pour ${PACK_DUREE_JOURS} jours : adaptations illimitées et une lettre de motivation pour chaque offre.</p>
-       ${bouton(lienPremium, `Découvrir le ${NOM_PACK}`)}
+      `<p>De nouvelles offres de stage arrivent chaque jour sur Stages au Maroc. Plus vous postulez avec un CV ciblé, plus vous avez de chances d'obtenir un entretien.</p>
+       <p>Avec une offre Premium, un CV adapté <strong>et</strong> une lettre de motivation pour chaque offre :</p>
+       ${FORMULES_HTML}
+       ${bouton(LIEN_OFFRES, "Comparer les offres")}
        <p><strong>Pas le temps ?</strong> Avec « ${SERVICE_NOM} », nous envoyons ${SERVICE_CANDIDATURES} candidatures pour vous sur les domaines de votre choix (${SERVICE_PRIX_MAD} MAD).</p>
        <p style="text-align:center;"><a href="${lienService}" style="color:#4338ca;font-weight:600;">En savoir plus</a></p>`,
       piedCommercial(lienDesinscription)

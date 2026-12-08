@@ -50,7 +50,7 @@ const FAQ = [
   },
   {
     q: "Est-ce gratuit ?",
-    r: "Oui pour commencer : 3 adaptations de CV gratuites chaque mois, avec l'analyse et l'export PDF. Pour postuler à beaucoup d'offres, le Pack Premium (100 MAD pour 30 jours, sans renouvellement automatique) donne des adaptations illimitées et une lettre de motivation rédigée pour chaque offre. Pas le temps ? Avec « On postule pour vous », nous envoyons 10 candidatures à votre place pour 100 MAD.",
+    r: "Oui pour commencer : 3 adaptations de CV gratuites chaque semaine, avec l'analyse et l'export PDF. Pour postuler davantage, avec une lettre de motivation rédigée pour chaque offre : l'offre Essentiel (99 MAD, 30 adaptations sur 30 jours) ou l'offre Illimité (200 MAD, 30 jours). Aucun renouvellement automatique. Pas le temps ? Avec « On postule pour vous », nous envoyons 10 candidatures à votre place pour 100 MAD. Tous les détails sont sur la page Nos offres.",
   },
   {
     q: "Puis-je l'utiliser pour une offre publiée ailleurs ?",
@@ -80,7 +80,7 @@ export default function Page() {
           </h1>
           <p className="mt-3 max-w-2xl text-base text-indigo-100">
             L&apos;IA réorganise et reformule votre CV selon l&apos;offre visée : ce qui compte pour le recruteur
-            passe en premier. Sans jamais inventer d&apos;expérience. 3 adaptations offertes chaque mois.
+            passe en premier. Sans jamais inventer d&apos;expérience. 3 adaptations offertes chaque semaine.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link
@@ -97,6 +97,12 @@ export default function Page() {
               className="inline-flex items-center rounded-full border border-white/40 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
             >
               J&apos;ai déjà un compte
+            </Link>
+            <Link
+              href="/tarifs"
+              className="inline-flex items-center rounded-full px-4 py-3 text-sm font-semibold text-white underline-offset-4 hover:underline"
+            >
+              Voir nos offres
             </Link>
           </div>
         </div>

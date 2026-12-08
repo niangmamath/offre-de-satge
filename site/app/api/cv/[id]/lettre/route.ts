@@ -8,6 +8,7 @@ import { normaliserLettre } from "@/lib/lettre-types";
 import { IAErreur, iaConfiguree } from "@/lib/ia";
 import { limiteAtteinte } from "@/lib/limites";
 import { statutPremium } from "@/lib/premium";
+import { LIMITE_LETTRES_PAR_JOUR } from "@/lib/premium-config";
 
 export const maxDuration = 120;
 
@@ -27,15 +28,15 @@ export async function POST(request: Request, ctx: RouteContext<"/api/cv/[id]/let
   const statut = await statutPremium(e.id);
   if (!statut.premium)
     return NextResponse.json(
-      { error: "La lettre de motivation fait partie du Pack Premium.", premiumRequis: true },
+      { error: "La lettre de motivation est incluse dans les offres Essentiel et Illimité.", premiumRequis: true },
       { status: 402 }
     );
 
   const doc = await lireDocument(e.id, id);
   if (!doc || doc.type !== "adapte" || doc.statut !== "termine" || !doc.contenu)
     return erreur("La lettre se génère à partir d'un CV adapté terminé.", 404);
-  if (await limiteAtteinte(`lettre:${e.id}`, 40, 86_400))
-    return erreur("Limite de 40 lettres par jour atteinte, réessayez demain.", 429);
+  if (await limiteAtteinte(`lettre:${e.id}`, LIMITE_LETTRES_PAR_JOUR, 86_400))
+    return erreur(`Limite de ${LIMITE_LETTRES_PAR_JOUR} lettres par jour atteinte, réessayez demain.`, 429);
 
   const source = {
     titre: doc.offre_titre ?? "",
