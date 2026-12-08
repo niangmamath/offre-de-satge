@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import type { Pool } from "pg";
 import { getPool } from "./pg";
 import { assurerSchema } from "./schema";
-import { DEBUT_SEMAINE, poolPremium } from "./premium";
+import { CONSOMMEES, DEBUT_SEMAINE, poolPremium } from "./premium";
 import { QUOTA_GRATUIT_SEMAINE } from "./premium-config";
 import { siteUrl } from "./site-url";
 import {
@@ -165,8 +165,7 @@ export async function executerRelances(max = 150): Promise<BilanRelances> {
   const quota = await p.query<Cible>(
     `SELECT e.id, e.email, 'quota:' || ${MOIS} AS cle FROM etudiants e
      WHERE e.email_verifie AND e.relances_ok AND (e.premium_jusqua IS NULL OR e.premium_jusqua <= now())
-       AND (SELECT count(*) FROM cv_documents d WHERE d.etudiant_id = e.id AND d.type = 'adapte'
-              AND d.statut <> 'erreur' AND d.cree_le >= ${DEBUT_SEMAINE}) >= ${QUOTA_GRATUIT_SEMAINE}
+       AND (${CONSOMMEES("gratuit", DEBUT_SEMAINE)}) >= ${QUOTA_GRATUIT_SEMAINE}
        AND ${PAS_ENVOYEE(`'quota:' || ${MOIS}`)} AND ${PAS_DE_COMMERCIAL_RECENT}${restriction()}
      LIMIT $1`,
     [restant]
@@ -180,8 +179,7 @@ export async function executerRelances(max = 150): Promise<BilanRelances> {
             'ess:' || to_char(e.premium_debut, 'YYYYMMDDHH24MISS') || ':' || e.premium_quota AS cle
      FROM etudiants e
      WHERE e.relances_ok AND e.premium_jusqua > now() + interval '3 days' AND e.premium_formule = 'essentiel'
-       AND (SELECT count(*) FROM cv_documents d WHERE d.etudiant_id = e.id AND d.type = 'adapte'
-              AND d.statut <> 'erreur' AND d.cree_le >= e.premium_debut) >= e.premium_quota
+       AND (${CONSOMMEES("pack", "e.premium_debut")}) >= e.premium_quota
        AND ${PAS_ENVOYEE(`'ess:' || to_char(e.premium_debut, 'YYYYMMDDHH24MISS') || ':' || e.premium_quota`)}
        AND ${PAS_DE_COMMERCIAL_RECENT}${restriction()}
      LIMIT $1`,

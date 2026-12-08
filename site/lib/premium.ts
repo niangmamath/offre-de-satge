@@ -31,6 +31,20 @@ const SCHEMA = [
    )`,
   "CREATE INDEX IF NOT EXISTS paiements_statut_idx ON paiements (statut, cree_le DESC)",
   "CREATE INDEX IF NOT EXISTS paiements_etudiant_idx ON paiements (etudiant_id, cree_le DESC)",
+  // Registre des adaptations consommées, et sur quel quota. Volontairement
+  // SANS lien vers cv_documents : supprimer un CV ne rend pas le crédit.
+  // Une adaptation en erreur n'est pas comptée (tant que le CV existe).
+  `CREATE TABLE IF NOT EXISTS quota_adaptations (
+      document_id UUID PRIMARY KEY,
+      etudiant_id UUID NOT NULL REFERENCES etudiants(id) ON DELETE CASCADE,
+      source TEXT NOT NULL CHECK (source IN ('gratuit', 'pack', 'illimite')),
+      cree_le TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  "CREATE INDEX IF NOT EXISTS quota_adaptations_idx ON quota_adaptations (etudiant_id, source, cree_le DESC)",
+  // Reprise des adaptations existantes (comptées sur le quota gratuit).
+  `INSERT INTO quota_adaptations (document_id, etudiant_id, source, cree_le)
+   SELECT id, etudiant_id, 'gratuit', cree_le FROM cv_documents WHERE type = 'adapte'
+   ON CONFLICT DO NOTHING`,
 ];
 
 export async function poolPremium(): Promise<Pool> {
@@ -51,8 +65,19 @@ export const DEBUT_SEMAINE =
 const ADAPTATIONS = `SELECT count(*) FROM cv_documents d
   WHERE d.etudiant_id = e.id AND d.type = 'adapte' AND d.statut <> 'erreur'`;
 
+export type SourceQuota = "gratuit" | "pack" | "illimite";
+
+/** Adaptations consommées sur un quota (SQL, `e` = étudiant). Celles dont
+ * le traitement a échoué ne comptent pas. */
+export const CONSOMMEES = (source: SourceQuota, depuis: string) => `SELECT count(*) FROM quota_adaptations a
+  WHERE a.etudiant_id = e.id AND a.source = '${source}' AND a.cree_le >= ${depuis}
+    AND NOT EXISTS (SELECT 1 FROM cv_documents d WHERE d.id = a.document_id AND d.statut = 'erreur')`;
+
 /** Statut à partir d'une connexion (utilisable dans une transaction). */
-export async function statutPremiumAvec(c: Pool | PoolClient, etudiantId: string): Promise<StatutPremium> {
+export async function statutPremiumAvec(
+  c: Pool | PoolClient,
+  etudiantId: string
+): Promise<StatutPremium & { source: SourceQuota | null }> {
   const { rows } = await c.query<{
     jusqua: Date | null;
     formule: string;
@@ -62,8 +87,8 @@ export async function statutPremiumAvec(c: Pool | PoolClient, etudiantId: string
   }>(
     `SELECT CASE WHEN e.premium_jusqua > now() THEN e.premium_jusqua END AS jusqua,
             COALESCE(e.premium_formule, 'illimite') AS formule, e.premium_quota AS quota,
-            (${ADAPTATIONS} AND d.cree_le >= ${DEBUT_SEMAINE}) AS semaine,
-            (${ADAPTATIONS} AND d.cree_le >= COALESCE(e.premium_debut, '-infinity'::timestamptz)) AS pack
+            (${CONSOMMEES("gratuit", DEBUT_SEMAINE)}) AS semaine,
+            (${CONSOMMEES("pack", "COALESCE(e.premium_debut, '-infinity'::timestamptz)")}) AS pack
      FROM etudiants e WHERE e.id = $1`,
     [etudiantId]
   );
@@ -74,15 +99,19 @@ export async function statutPremiumAvec(c: Pool | PoolClient, etudiantId: string
   const restantesSemaine = Math.max(0, QUOTA_GRATUIT_SEMAINE - utiliseesSemaine);
   const packRestantes =
     formule === "essentiel" ? Math.max(0, (r.quota ?? FORMULES.essentiel.adaptations ?? 0) - Number(r.pack)) : null;
+  // Ordre de consommation : Illimité, puis adaptations du pack Essentiel,
+  // puis quota gratuit de la semaine (toujours disponible en dernier recours).
+  const source: SourceQuota | null =
+    formule === "illimite" ? "illimite" : (packRestantes ?? 0) > 0 ? "pack" : restantesSemaine > 0 ? "gratuit" : null;
   return {
+    source,
     premium: formule !== null,
     formule,
     jusqua: jusqua ? new Date(jusqua).toISOString() : null,
     packRestantes,
     utiliseesSemaine,
     restantesSemaine,
-    // Les abonnés Essentiel gardent toujours au minimum le quota gratuit.
-    peutAdapter: formule === "illimite" || (packRestantes ?? 0) > 0 || restantesSemaine > 0,
+    peutAdapter: source !== null,
   };
 }
 
@@ -114,7 +143,7 @@ const SELECT_ETUDIANT_ADMIN = `
   SELECT e.id, e.email, e.nom, e.cree_le, e.premium_jusqua,
          CASE WHEN e.premium_jusqua > now() THEN COALESCE(e.premium_formule, 'illimite') END AS formule,
          CASE WHEN e.premium_jusqua > now() AND e.premium_formule = 'essentiel'
-              THEN GREATEST(0, e.premium_quota - (${ADAPTATIONS} AND d.cree_le >= e.premium_debut))::int END AS pack_restantes,
+              THEN GREATEST(0, e.premium_quota - (${CONSOMMEES("pack", "e.premium_debut")}))::int END AS pack_restantes,
          (${ADAPTATIONS} AND d.cree_le >= ${DEBUT_SEMAINE})::int AS adaptations_semaine,
          (${ADAPTATIONS})::int AS adaptations_total
   FROM etudiants e`;

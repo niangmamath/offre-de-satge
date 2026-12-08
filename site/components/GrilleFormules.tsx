@@ -78,12 +78,14 @@ const CARTES: Carte[] = [
   },
 ];
 
-function bouton(c: Carte, statut: StatutPremium | null): { href: string; texte: string; externe: boolean } {
+function bouton(c: Carte, statut: StatutPremium | null): { href: string; texte: string; externe: boolean } | null {
   if (c.id === "gratuit") {
     return statut
       ? { href: "/mon-espace/adapter", texte: "Adapter mon CV", externe: false }
       : { href: `/inscription?suivant=${encodeURIComponent("/mon-espace/nouveau-cv")}`, texte: "Commencer gratuitement", externe: false };
   }
+  // Illimité en cours : l'Essentiel n'apporterait rien (et le remplacerait).
+  if (statut?.formule === "illimite" && c.id === "essentiel") return null;
   const href = `/api/whatsapp?sujet=premium&formule=${c.id}`;
   if (statut?.formule === c.id) return { href, texte: "Renouveler via WhatsApp", externe: true };
   if (statut?.formule === "essentiel" && c.id === "illimite") return { href, texte: "Passer à l'Illimité", externe: true };
@@ -141,7 +143,11 @@ export default function GrilleFormules({ statut = null }: { statut?: StatutPremi
               <span className="font-semibold text-gray-700">À savoir : </span>
               {c.limites}
             </p>
-            {b.externe ? (
+            {!b ? (
+              <p className="mt-5 rounded-full bg-gray-100 px-5 py-2.5 text-center text-sm font-medium text-gray-500">
+                Déjà inclus dans votre offre Illimité
+              </p>
+            ) : b.externe ? (
               // Lien simple (pas de prefetch) : la route redirige vers WhatsApp.
               <a href={b.href} rel="nofollow" className={classeBouton}>
                 {b.texte}

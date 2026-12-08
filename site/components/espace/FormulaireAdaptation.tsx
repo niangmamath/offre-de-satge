@@ -359,6 +359,14 @@ export default function FormulaireAdaptation({
               Offre {FORMULES.essentiel.nom} : {statut.packRestantes} adaptation{statut.packRestantes === 1 ? "" : "s"} restante
               {statut.packRestantes === 1 ? "" : "s"}.
             </p>
+          ) : statut.formule === "essentiel" ? (
+            <p className="text-xs text-gray-600">
+              Adaptations {FORMULES.essentiel.nom} utilisées : il vous reste {statut.restantesSemaine} adaptation
+              {statut.restantesSemaine === 1 ? "" : "s"} gratuite{statut.restantesSemaine === 1 ? "" : "s"} cette semaine ·{" "}
+              <Link href="/mon-espace/premium" className="font-medium text-indigo-600 hover:underline">
+                passer à l&apos;Illimité
+              </Link>
+            </p>
           ) : (
             <p className="text-xs text-gray-600">
               {statut.restantesSemaine} adaptation{statut.restantesSemaine === 1 ? "" : "s"} gratuite

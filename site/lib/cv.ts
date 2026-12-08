@@ -142,7 +142,7 @@ export async function creerBase(
 const refusQuota = (statut: StatutPremium): CreationRefus => ({
   refus:
     statut.formule === "essentiel"
-      ? `Vous avez utilisé les ${FORMULES.essentiel.adaptations} adaptations de votre offre Essentiel et vos ${QUOTA_GRATUIT_SEMAINE} adaptations gratuites de la semaine. Passez à l'offre Illimité pour continuer.`
+      ? `Vous avez utilisé toutes les adaptations de votre offre ${FORMULES.essentiel.nom} et vos ${QUOTA_GRATUIT_SEMAINE} adaptations gratuites de la semaine. Passez à l'offre ${FORMULES.illimite.nom} pour continuer.`
       : `Vous avez utilisé vos ${QUOTA_GRATUIT_SEMAINE} adaptations gratuites de la semaine (elles reviennent lundi). Passez à une offre Premium pour continuer dès maintenant.`,
   premiumRequis: true,
 });
@@ -185,6 +185,12 @@ export async function creerAdaptation(
        VALUES ($1, 'adapte', $2, $3, $4, $5, $6, $7) RETURNING id`,
       [etudiantId, baseId, titre, offre.slug, offre.titre, offre.entreprise || null, offre.texte]
     );
+    // Consommation enregistrée à part : supprimer le CV ne rend pas le crédit.
+    await client.query("INSERT INTO quota_adaptations (document_id, etudiant_id, source) VALUES ($1, $2, $3)", [
+      rows[0].id,
+      etudiantId,
+      statut.source,
+    ]);
     await client.query("COMMIT");
     return { id: rows[0].id };
   } catch (err) {
@@ -262,8 +268,16 @@ export async function enregistrerContenu(
 
 export async function supprimerDocument(etudiantId: string, id: string): Promise<boolean> {
   const p = await pool();
-  const res = await p.query("DELETE FROM cv_documents WHERE id = $1 AND etudiant_id = $2", [id, etudiantId]);
-  return (res.rowCount ?? 0) > 0;
+  await preparerPremium();
+  // Une adaptation en erreur n'a rien coûté : sa suppression ne doit pas
+  // la faire compter. Les autres restent comptées (quota non remboursé).
+  const res = await p.query(
+    `WITH supprime AS (DELETE FROM cv_documents WHERE id = $1 AND etudiant_id = $2 RETURNING id, statut)
+     , rendu AS (DELETE FROM quota_adaptations q USING supprime s WHERE q.document_id = s.id AND s.statut = 'erreur')
+     SELECT count(*)::int AS n FROM supprime`,
+    [id, etudiantId]
+  );
+  return Number(res.rows[0]?.n ?? 0) > 0;
 }
 
 /** Relance une tâche en erreur (l'étudiant clique sur « Réessayer »). */
