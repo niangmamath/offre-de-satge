@@ -3,6 +3,7 @@ import { promisify } from "util";
 import type { Pool } from "pg";
 import { cookies } from "next/headers";
 import { getPool } from "./pg";
+import { assurerSchema } from "./schema";
 
 // Comptes étudiants (espace "Adapter mon CV"). Mots de passe hachés avec
 // scrypt (sel aléatoire, comparaison en temps constant), codes et jetons
@@ -48,13 +49,13 @@ const TABLES_SQL = [
       cree_le TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
   "CREATE INDEX IF NOT EXISTS etudiant_sessions_etudiant_idx ON etudiant_sessions (etudiant_id)",
+  // Préférences pour les offres recommandées (page « Adapter mon CV »).
+  "ALTER TABLE etudiants ADD COLUMN IF NOT EXISTS pref_domaines TEXT[] NOT NULL DEFAULT '{}'",
+  "ALTER TABLE etudiants ADD COLUMN IF NOT EXISTS pref_ville TEXT NOT NULL DEFAULT ''",
 ];
 
-let schemaPret = false;
-export async function ensureSchemaEtudiants(pool: Pool) {
-  if (schemaPret) return;
-  for (const q of TABLES_SQL) await pool.query(q);
-  schemaPret = true;
+export function ensureSchemaEtudiants(pool: Pool) {
+  return assurerSchema(pool, "etudiants", TABLES_SQL);
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -338,4 +339,30 @@ export async function supprimerCompte(etudiantId: string, motDePasse: string): P
   if (!rows[0] || !(await verifierMotDePasse(motDePasse, rows[0].mot_de_passe))) return false;
   await pool.query("DELETE FROM etudiants WHERE id = $1", [etudiantId]);
   return true;
+}
+
+// --- Préférences d'offres ---------------------------------------------------
+
+export type Preferences = { domaines: string[]; ville: string };
+
+export async function lirePreferences(etudiantId: string): Promise<Preferences> {
+  const pool = getPool();
+  if (!pool) return { domaines: [], ville: "" };
+  await ensureSchemaEtudiants(pool);
+  const { rows } = await pool.query<{ pref_domaines: string[]; pref_ville: string }>(
+    "SELECT pref_domaines, pref_ville FROM etudiants WHERE id = $1",
+    [etudiantId]
+  );
+  return { domaines: rows[0]?.pref_domaines ?? [], ville: rows[0]?.pref_ville ?? "" };
+}
+
+export async function enregistrerPreferences(etudiantId: string, prefs: Preferences): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  await ensureSchemaEtudiants(pool);
+  await pool.query("UPDATE etudiants SET pref_domaines = $2, pref_ville = $3 WHERE id = $1", [
+    etudiantId,
+    prefs.domaines,
+    prefs.ville,
+  ]);
 }

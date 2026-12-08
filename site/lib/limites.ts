@@ -1,10 +1,16 @@
 import type { Pool } from "pg";
 import { getPool } from "./pg";
+import { assurerSchema } from "./schema";
 
 // Limitation de débit partagée entre TOUTES les instances serverless (la
 // mémoire d'une instance Vercel n'est pas partagée) : une ligne par
 // tentative, comptée sur une fenêtre glissante. Sert à freiner le bourrage
 // de mots de passe, le spam d'inscriptions et l'abus de l'IA.
+//
+// Plafonds PAR IP volontairement larges : sur le Wi-Fi d'une école, des
+// centaines d'étudiants partagent la même adresse IP publique. La vraie
+// protection contre le bourrage de mots de passe est la limite PAR COMPTE
+// (email), plus stricte.
 const TABLE_SQL = `
 CREATE TABLE IF NOT EXISTS limites_tentatives (
     id BIGSERIAL PRIMARY KEY,
@@ -14,12 +20,8 @@ CREATE TABLE IF NOT EXISTS limites_tentatives (
 const INDEX_SQL =
   "CREATE INDEX IF NOT EXISTS limites_tentatives_cle_idx ON limites_tentatives (cle, cree_le)";
 
-let schemaPret = false;
-async function ensureSchema(pool: Pool) {
-  if (schemaPret) return;
-  await pool.query(TABLE_SQL);
-  await pool.query(INDEX_SQL);
-  schemaPret = true;
+function ensureSchema(pool: Pool) {
+  return assurerSchema(pool, "limites", [TABLE_SQL, INDEX_SQL]);
 }
 
 /** true si la clé a déjà atteint `max` tentatives dans les `fenetreS`

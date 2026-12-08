@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const nouveau = typeof b.motDePasse === "string" ? b.motDePasse : "";
   const pb = motDePasseValide(nouveau);
   if (pb) return erreur(pb);
-  if (await limiteAtteinte(`reinit:ip:${ipDe(request)}`, 20, 3600))
+  if (await limiteAtteinte(`reinit:ip:${ipDe(request)}`, 100, 3600))
     return erreur("Trop de tentatives, réessayez plus tard.", 429);
   if (!(await reinitialiserMotDePasse(jeton, nouveau)))
     return erreur("Lien invalide ou expiré : refaites une demande de réinitialisation.", 400);

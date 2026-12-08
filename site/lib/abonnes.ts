@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import type { Pool } from "pg";
 import { DOMAINES_NEWSLETTER } from "./newsletter-domaines";
 import { getPool } from "./pg";
+import { assurerSchema } from "./schema";
 
 const TABLE_SQL = `
 CREATE TABLE IF NOT EXISTS abonnes (
@@ -41,9 +42,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CODE_VALIDITE_MIN = 15;
 const MAX_TENTATIVES = 5;
 
-async function ensureSchema(pool: Pool) {
-  await pool.query(TABLE_SQL);
-  for (const m of MIGRATIONS_SQL) await pool.query(m);
+function ensureSchema(pool: Pool) {
+  return assurerSchema(pool, "abonnes", [TABLE_SQL, ...MIGRATIONS_SQL]);
 }
 
 function genererCode(): string {

@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   if (!emailValide(email)) return erreur("Adresse email invalide.");
   if (
     (await limiteAtteinte(`reset:${email}`, 3, 3600)) ||
-    (await limiteAtteinte(`reset:ip:${ipDe(request)}`, 10, 3600))
+    (await limiteAtteinte(`reset:ip:${ipDe(request)}`, 60, 3600))
   ) {
     return erreur("Trop de demandes, réessayez dans une heure.", 429);
   }

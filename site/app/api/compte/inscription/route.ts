@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   if (b.consentement !== true)
     return erreur("Vous devez accepter le traitement de vos données pour créer un compte.");
 
-  if (await limiteAtteinte(`inscription:ip:${ipDe(request)}`, 8, 3600))
+  if (await limiteAtteinte(`inscription:ip:${ipDe(request)}`, 60, 3600))
     return erreur("Trop d'inscriptions depuis cette connexion, réessayez dans une heure.", 429);
 
   const r = await inscrire(email, motDePasse, nom);

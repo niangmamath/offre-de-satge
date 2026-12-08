@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   const cleEmail = `connexion:email:${email}`;
   if (
     (await limiteAtteinte(cleEmail, 8, 900)) ||
-    (await limiteAtteinte(`connexion:ip:${ipDe(request)}`, 30, 900))
+    (await limiteAtteinte(`connexion:ip:${ipDe(request)}`, 300, 900))
   ) {
     return erreur("Trop de tentatives de connexion. Réessayez dans 15 minutes.", 429);
   }

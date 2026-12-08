@@ -1,8 +1,11 @@
 import { limiteAtteinte } from "./limites";
 
 // Client minimal de l'API Groq (compatible OpenAI, /chat/completions), sans SDK.
-// - Modèle réglable : GROQ_MODEL (défaut openai/gpt-oss-20b), avec repli
-//   GROQ_MODEL_SECOURS si le modèle principal est retiré (404).
+// - Plusieurs modèles : GROQ_MODEL (défaut openai/gpt-oss-20b) puis
+//   GROQ_MODELS_SECOURS (défaut openai/gpt-oss-120b, liste séparée par des
+//   virgules). Les limites de débit de Groq sont comptées PAR MODÈLE : si
+//   l'un est saturé (429) ou retiré (404), on passe aussitôt au suivant, ce
+//   qui multiplie la capacité quand plusieurs étudiants arrivent en même temps.
 // - Réponse JSON garantie par un schéma strict (response_format json_schema).
 // - Erreurs classées : "reessayable" (429, 5xx, délai dépassé) -> la file de
 //   traitement replanifie ; sinon échec définitif de la tâche. Sur 429, le
@@ -117,9 +120,20 @@ async function appelerModele(
   }
 }
 
-/** Appel principal : vérifie le plafond quotidien, tente le modèle principal
- * puis le modèle de secours s'il n'existe plus. `schema` au format simplifié
- * (type/properties/items), rendu strict automatiquement. */
+/** Modèles à essayer dans l'ordre. */
+function modeles(): string[] {
+  const principal = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
+  const secours = (process.env.GROQ_MODELS_SECOURS ?? process.env.GROQ_MODEL_SECOURS ?? "openai/gpt-oss-120b")
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+  return [...new Set([principal, ...secours])];
+}
+
+/** Appel principal : vérifie le plafond quotidien, puis essaie les modèles
+ * dans l'ordre tant qu'ils sont saturés (429) ou introuvables (404). Si tous
+ * sont saturés, l'erreur porte le plus court délai d'attente demandé.
+ * `schema` au format simplifié (type/properties/items), rendu strict. */
 export async function genererJSON(
   instructionSysteme: string,
   consigne: string,
@@ -132,17 +146,29 @@ export async function genererJSON(
     throw new IAErreur("Quota quotidien d'appels IA atteint", true, 3600);
   }
   const schemaStrict = strict(schema);
-  const principal = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
-  const secours = process.env.GROQ_MODEL_SECOURS || "openai/gpt-oss-120b";
-  try {
-    return await appelerModele(principal, instructionSysteme, consigne, schemaStrict, effort);
-  } catch (e) {
-    if (e instanceof IAErreur && e.message.startsWith("MODELE_INTROUVABLE") && secours !== principal) {
-      console.error(`[ia] modèle ${principal} introuvable, repli sur ${secours}`);
-      return await appelerModele(secours, instructionSysteme, consigne, schemaStrict, effort);
+  let attenteMin: number | null = null;
+  let derniere: unknown = null;
+  for (const modele of modeles()) {
+    try {
+      return await appelerModele(modele, instructionSysteme, consigne, schemaStrict, effort);
+    } catch (e) {
+      if (!(e instanceof IAErreur)) throw e;
+      if (e.message.startsWith("MODELE_INTROUVABLE")) {
+        console.error(`[ia] modèle ${modele} introuvable, essai du suivant`);
+        derniere = e;
+        continue;
+      }
+      if (e.attenteS !== null) {
+        console.warn(`[ia] ${modele} saturé (attente ${e.attenteS} s), essai du suivant`);
+        attenteMin = attenteMin === null ? e.attenteS : Math.min(attenteMin, e.attenteS);
+        derniere = e;
+        continue;
+      }
+      throw e;
     }
-    throw e;
   }
+  if (attenteMin !== null) throw new IAErreur("Tous les modèles Groq sont saturés", true, attenteMin);
+  throw derniere ?? new IAErreur("Aucun modèle Groq disponible", false);
 }
 
 export type { Schema as SchemaIA };

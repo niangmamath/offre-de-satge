@@ -23,7 +23,18 @@ export function getPool(): Pool | null {
       connectionString,
       ssl: local ? false : { rejectUnauthorized: false },
       max: 5,
+      // Ne pas faire attendre indéfiniment une requête si les 5 connexions
+      // sont occupées (pic de trafic) : erreur rapide plutôt que page figée.
+      connectionTimeoutMillis: 10_000,
+      // Rend vite les connexions inactives au pooler Supabase, partagé entre
+      // toutes les instances serverless.
+      idleTimeoutMillis: 10_000,
+      // Coupe une requête anormalement longue au lieu de bloquer une connexion.
+      statement_timeout: 30_000,
     });
+    // Une connexion inactive fermée par le pooler émet "error" sur le pool :
+    // sans écouteur, Node.js arrête toute l'instance (requêtes en cours perdues).
+    globalForPg._pgPoolPartage.on("error", (e) => console.error("[pg] connexion inactive perdue:", e.message));
   }
   return globalForPg._pgPoolPartage;
 }

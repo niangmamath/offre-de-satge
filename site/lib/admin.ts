@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import type { Pool } from "pg";
 import { cookies } from "next/headers";
 import { getPool } from "./pg";
+import { assurerSchema } from "./schema";
 
 const TABLE_SQL = `
 CREATE TABLE IF NOT EXISTS admin_sessions (
@@ -13,8 +14,8 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
 const COOKIE_NAME = "admin_session";
 const SESSION_DUREE_MS = 7 * 24 * 60 * 60 * 1000; // 7 jours
 
-async function ensureSchema(pool: Pool) {
-  await pool.query(TABLE_SQL);
+function ensureSchema(pool: Pool) {
+  return assurerSchema(pool, "admin", [TABLE_SQL]);
 }
 
 /** Comparaison en temps constant -- évite qu'un timing attack sur la

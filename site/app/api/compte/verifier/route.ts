@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const email = normaliserEmail(chaine(b.email, 200));
   const code = chaine(b.code, 10);
   if (!email || !/^\d{6}$/.test(code)) return erreur("Code à 6 chiffres requis.");
-  if (await limiteAtteinte(`verifier:ip:${ipDe(request)}`, 30, 3600))
+  if (await limiteAtteinte(`verifier:ip:${ipDe(request)}`, 300, 3600))
     return erreur("Trop de tentatives, réessayez plus tard.", 429);
 
   const r = await verifierCode(email, code);

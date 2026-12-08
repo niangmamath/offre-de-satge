@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import { getPool } from "./pg";
 import { ensureSchemaEtudiants } from "./etudiants";
+import { assurerSchema } from "./schema";
 import { IAErreur } from "./ia";
 import { adapterCV, extraireCV } from "./cv-ia";
 import { normaliserAnalyse, normaliserCV, type Analyse, type CV, type StatutDocument } from "./cv-types";
@@ -60,12 +61,9 @@ const TABLE_SQL = [
   "CREATE INDEX IF NOT EXISTS cv_documents_file_idx ON cv_documents (statut, prochain_essai)",
 ];
 
-let schemaPret = false;
 async function ensureSchema(pool: Pool) {
-  if (schemaPret) return;
-  await ensureSchemaEtudiants(pool);
-  for (const q of TABLE_SQL) await pool.query(q);
-  schemaPret = true;
+  await ensureSchemaEtudiants(pool); // cv_documents référence etudiants
+  await assurerSchema(pool, "cv_documents", TABLE_SQL);
 }
 
 async function pool(): Promise<Pool> {
