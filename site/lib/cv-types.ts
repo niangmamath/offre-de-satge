@@ -76,7 +76,8 @@ const txtLong = (v: unknown, max: number): string =>
 
 const liste = (v: unknown, maxItems: number, maxLen: number): string[] =>
   (Array.isArray(v) ? v : [])
-    .map((x) => txt(x, maxLen))
+    // Puces ou tirets parasites en tête d'élément ("- CSS" -> "CSS").
+    .map((x) => txt(x, maxLen).replace(/^[-–—•·*]+\s*/, ""))
     .filter(Boolean)
     .slice(0, maxItems);
 

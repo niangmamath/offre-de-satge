@@ -95,7 +95,8 @@ Règles absolues — l'étudiant sera interrogé en entretien sur chaque ligne :
 - N'invente JAMAIS d'expérience, de mission, de résultat chiffré, de compétence, d'outil, de diplôme ou de certification.
 - Tu peux réordonner, reformuler, mettre en avant, raccourcir, utiliser le vocabulaire de l'offre POUR DES ÉLÉMENTS QUI EXISTENT déjà dans le CV.
 - "experiences" : référence chaque expérience par son index "ref" (dans l'ordre que tu recommandes, les plus pertinentes d'abord) et reformule ses points SANS ajouter de faits. Tu peux omettre une expérience sans rapport.
-- "projets" : même principe avec "ref".
+- "projets" : même principe avec "ref". N'inclus pas un projet qui reprend une expérience déjà listée (même réalisation).
+- Le CV doit tenir sur UNE page : 2 à 3 points courts par expérience, une ou deux phrases par projet, et omets les éléments les moins pertinents pour l'offre plutôt que de tout garder.
 - "ordre_formations" : indexes des formations dans l'ordre recommandé.
 - "competences" : uniquement des compétences présentes dans le CV, les plus pertinentes pour l'offre d'abord.
 - "titre_cible" : titre court pour l'en-tête du CV, cohérent avec le profil réel.
