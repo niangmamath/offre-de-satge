@@ -21,6 +21,35 @@ export type Formation = {
 
 export type Projet = { titre: string; description: string; technologies: string[] };
 export type Langue = { langue: string; niveau: string };
+export type GroupeCompetences = { nom: string; items: string[] };
+
+export type CleSection =
+  | "profil"
+  | "formations"
+  | "experiences"
+  | "projets"
+  | "competences"
+  | "langues"
+  | "certifications"
+  | "centres_interet";
+
+/** Section telle qu'elle figure dans le CV de l'étudiant (ordre + titre).
+ * Titre vide : contenu affiché à la suite de la section précédente, avec
+ * une étiquette (ex. « Certifications : » sous la Formation). */
+export type SectionCV = { cle: CleSection; titre: string };
+
+export const SECTIONS_DEFAUT: SectionCV[] = [
+  { cle: "profil", titre: "Profil" },
+  { cle: "experiences", titre: "Expériences" },
+  { cle: "projets", titre: "Projets" },
+  { cle: "formations", titre: "Formation" },
+  { cle: "competences", titre: "Compétences" },
+  { cle: "langues", titre: "Langues" },
+  { cle: "certifications", titre: "Certifications" },
+  { cle: "centres_interet", titre: "Centres d'intérêt" },
+];
+
+const CLES_SECTIONS = new Set<string>(SECTIONS_DEFAUT.map((s) => s.cle));
 
 export type CV = {
   identite: {
@@ -39,7 +68,19 @@ export type CV = {
   projets: Projet[];
   certifications: string[];
   centres_interet: string[];
+  /** Compétences rangées par catégorie, comme dans le CV d'origine (vide si
+   * le CV n'en a pas). `competences` reste la liste complète, à plat. */
+  groupes_competences: GroupeCompetences[];
+  /** Ordre et titres des sections du CV d'origine (vide : modèle par défaut). */
+  sections: SectionCV[];
 };
+
+/** Sections à afficher, dans l'ordre de l'étudiant ; une section non listée
+ * mais remplie (ajoutée dans l'éditeur) vient ensuite avec son titre par défaut. */
+export function sectionsOrdonnees(cv: CV): SectionCV[] {
+  const vues = new Set(cv.sections.map((s) => s.cle));
+  return [...cv.sections, ...SECTIONS_DEFAUT.filter((s) => !vues.has(s.cle))];
+}
 
 /** Analyse produite pour un CV adapté à une offre. */
 export type Analyse = {
@@ -64,6 +105,8 @@ export const CV_VIDE: CV = {
   projets: [],
   certifications: [],
   centres_interet: [],
+  groupes_competences: [],
+  sections: [],
 };
 
 // --- Normalisation : tout CV (IA ou éditeur) passe par ici ----------------
@@ -92,6 +135,17 @@ const objets = <T>(v: unknown, maxItems: number, f: (o: Record<string, unknown>)
 export function normaliserCV(brut: unknown): CV {
   const o = (brut && typeof brut === "object" ? brut : {}) as Record<string, unknown>;
   const id = (o.identite && typeof o.identite === "object" ? o.identite : {}) as Record<string, unknown>;
+  const groupes = objets(o.groupes_competences, 10, (g) => ({ nom: txt(g.nom, 80), items: liste(g.items, 30, 80) })).filter(
+    (g) => g.items.length
+  );
+  const vues = new Set<string>();
+  const sections = objets(o.sections, 12, (s) => ({ cle: txt(s.cle, 30) as CleSection, titre: txt(s.titre, 80) })).filter(
+    (s) => CLES_SECTIONS.has(s.cle) && !vues.has(s.cle) && !!vues.add(s.cle)
+  );
+  let competences = liste(o.competences, 40, 80);
+  // Compétences par catégorie : la liste à plat doit toutes les contenir
+  // (recherche de mots-clés, recommandations d'offres).
+  if (groupes.length) competences = [...new Set([...competences, ...groupes.flatMap((g) => g.items)])].slice(0, 60);
   return {
     identite: {
       nom: txt(id.nom, 120),
@@ -118,7 +172,7 @@ export function normaliserCV(brut: unknown): CV {
       fin: txt(f.fin, 40),
       details: txtLong(f.details, 600),
     })),
-    competences: liste(o.competences, 40, 80),
+    competences,
     langues: objets(o.langues, 8, (l) => ({ langue: txt(l.langue, 60), niveau: txt(l.niveau, 60) })),
     projets: objets(o.projets, 10, (p) => ({
       titre: txt(p.titre, 160),
@@ -127,6 +181,8 @@ export function normaliserCV(brut: unknown): CV {
     })),
     certifications: liste(o.certifications, 15, 200),
     centres_interet: liste(o.centres_interet, 10, 100),
+    groupes_competences: groupes,
+    sections,
   };
 }
 

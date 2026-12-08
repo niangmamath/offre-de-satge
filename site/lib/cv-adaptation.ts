@@ -56,27 +56,24 @@ function parReference<T extends { ref?: unknown }>(items: unknown, taille: numbe
 export function reconstruireAdaptation(base: CV, planBrut: unknown): { cv: CV; analyse: Analyse } {
   const plan = (planBrut && typeof planBrut === "object" ? planBrut : {}) as Record<string, unknown>;
 
-  const experiences = parReference<{ ref?: unknown; points?: unknown }>(plan.experiences, base.experiences.length).map(
-    (x) => {
-      const e = base.experiences[entier(x.ref)];
-      const points = Array.isArray(x.points)
-        ? x.points.filter((p): p is string => typeof p === "string" && !!p.trim())
-        : [];
-      return { ...e, points: points.length ? points : e.points };
-    }
-  );
+  // Structure de l'étudiant respectée : chaque expérience et chaque projet
+  // du CV d'origine est conservé, à sa place. L'IA ne fournit que la
+  // reformulation ; un élément qu'elle aurait omis garde son texte d'origine.
+  const pointsReformules = new Map<number, string[]>();
+  for (const x of parReference<{ ref?: unknown; points?: unknown }>(plan.experiences, base.experiences.length)) {
+    const points = Array.isArray(x.points) ? x.points.filter((p): p is string => typeof p === "string" && !!p.trim()) : [];
+    if (points.length) pointsReformules.set(entier(x.ref), points);
+  }
+  const experiences = base.experiences.map((e, r) => ({ ...e, points: pointsReformules.get(r) ?? e.points }));
 
-  const projets = parReference<{ ref?: unknown; description?: unknown }>(plan.projets, base.projets.length).map((x) => {
-    const p = base.projets[entier(x.ref)];
-    const d = typeof x.description === "string" && x.description.trim() ? x.description : p.description;
-    return { ...p, description: d };
-  });
+  const descriptions = new Map<number, string>();
+  for (const x of parReference<{ ref?: unknown; description?: unknown }>(plan.projets, base.projets.length)) {
+    if (typeof x.description === "string" && x.description.trim()) descriptions.set(entier(x.ref), x.description);
+  }
+  const projets = base.projets.map((p, r) => ({ ...p, description: descriptions.get(r) ?? p.description }));
 
-  // Formations : jamais supprimées, seulement réordonnées.
-  const ordre = (Array.isArray(plan.ordre_formations) ? plan.ordre_formations : [])
-    .map(entier)
-    .filter((r, i, a) => r >= 0 && r < base.formations.length && a.indexOf(r) === i);
-  const formations = [...ordre.map((r) => base.formations[r]), ...base.formations.filter((_, r) => !ordre.includes(r))];
+  // Formations : jamais supprimées ni réordonnées.
+  const formations = base.formations;
 
   // Compétences : uniquement celles du CV d'origine, pertinentes d'abord.
   const prioritaires: string[] = [];
@@ -94,9 +91,8 @@ export function reconstruireAdaptation(base: CV, planBrut: unknown): { cv: CV; a
       titre: typeof plan.titre_cible === "string" && plan.titre_cible.trim() ? plan.titre_cible : base.identite.titre,
     },
     profil: typeof plan.profil === "string" && plan.profil.trim() ? plan.profil : base.profil,
-    // Si l'IA a tout omis, on garde l'original plutôt qu'un CV vide.
-    experiences: experiences.length || !base.experiences.length ? experiences : base.experiences,
-    projets: projets.length || !base.projets.length ? projets : base.projets,
+    experiences,
+    projets,
     formations,
     competences,
   });

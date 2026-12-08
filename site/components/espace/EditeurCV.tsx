@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { CV, Experience, Formation, Langue, Projet } from "@/lib/cv-types";
+import type { CleSection, CV, Experience, Formation, GroupeCompetences, Langue, Projet } from "@/lib/cv-types";
 import { champ } from "./ui";
 
 // Éditeur du CV structuré : chaque section est modifiable, les listes
@@ -154,6 +154,8 @@ export default function EditeurCV({ cv, onChange }: { cv: CV; onChange: (cv: CV)
   const maj = (patch: Partial<CV>) => onChange({ ...cv, ...patch });
   const id = cv.identite;
   const majId = (patch: Partial<CV["identite"]>) => maj({ identite: { ...id, ...patch } });
+  // Titres des sections du CV d'origine (ex. « Expériences & Projets »).
+  const titre = (cle: CleSection, defaut: string) => cv.sections.find((x) => x.cle === cle)?.titre || defaut;
 
   return (
     <div className="flex flex-col gap-4">
@@ -178,7 +180,7 @@ export default function EditeurCV({ cv, onChange }: { cv: CV; onChange: (cv: CV)
         <Champ label="Accroche" value={cv.profil} onChange={(v) => maj({ profil: v })} long rows={4} />
       </Section>
 
-      <Section titre="Expériences">
+      <Section titre={titre("experiences", "Expériences")}>
         <ListeObjets<Experience>
           items={cv.experiences}
           onChange={(v) => maj({ experiences: v })}
@@ -207,7 +209,7 @@ export default function EditeurCV({ cv, onChange }: { cv: CV; onChange: (cv: CV)
         />
       </Section>
 
-      <Section titre="Projets">
+      <Section titre={titre("projets", "Projets")}>
         <ListeObjets<Projet>
           items={cv.projets}
           onChange={(v) => maj({ projets: v })}
@@ -229,7 +231,7 @@ export default function EditeurCV({ cv, onChange }: { cv: CV; onChange: (cv: CV)
         />
       </Section>
 
-      <Section titre="Formation">
+      <Section titre={titre("formations", "Formation")}>
         <ListeObjets<Formation>
           items={cv.formations}
           onChange={(v) => maj({ formations: v })}
@@ -251,15 +253,38 @@ export default function EditeurCV({ cv, onChange }: { cv: CV; onChange: (cv: CV)
       </Section>
 
       <Section titre="Compétences, langues et autres">
-        <ChampListe
-          label="Compétences"
-          valeur={cv.competences}
-          separateur="virgule"
-          onChange={(v) => maj({ competences: v })}
-          long
-          rows={3}
-          aide="Séparées par des virgules, les plus importantes d'abord"
-        />
+        {cv.groupes_competences.length ? (
+          // CV d'origine rangé par catégories : on édite les catégories, la
+          // liste à plat en est déduite.
+          <ListeObjets<GroupeCompetences>
+            items={cv.groupes_competences}
+            onChange={(v) => maj({ groupes_competences: v, competences: [...new Set(v.flatMap((g) => g.items))] })}
+            vide={{ nom: "", items: [] }}
+            libelleAjout="Ajouter une catégorie de compétences"
+            rendu={(g, m) => (
+              <div className={grille}>
+                <Champ label="Catégorie" value={g.nom} onChange={(v) => m({ nom: v })} />
+                <ChampListe
+                  label="Compétences"
+                  valeur={g.items}
+                  separateur="virgule"
+                  onChange={(v) => m({ items: v })}
+                  aide="Séparées par des virgules"
+                />
+              </div>
+            )}
+          />
+        ) : (
+          <ChampListe
+            label="Compétences"
+            valeur={cv.competences}
+            separateur="virgule"
+            onChange={(v) => maj({ competences: v })}
+            long
+            rows={3}
+            aide="Séparées par des virgules, les plus importantes d'abord"
+          />
+        )}
         <ListeObjets<Langue>
           items={cv.langues}
           onChange={(v) => maj({ langues: v })}
