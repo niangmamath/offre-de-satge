@@ -1,6 +1,6 @@
 import { extractText, getDocumentProxy } from "unpdf";
 import { genererJSON, IAErreur, type SchemaIA } from "./ia";
-import { normaliserCV, type Analyse, type CV } from "./cv-types";
+import { normaliserCV, sectionLibre, sectionsOrdonnees, type Analyse, type CV, type SectionCV } from "./cv-types";
 import { reconstruireAdaptation } from "./cv-adaptation";
 
 // Deux tâches IA :
@@ -50,6 +50,20 @@ const SCHEMA_CV: SchemaIA = {
     certifications: SL,
     centres_interet: SL,
     groupes_competences: { type: "array", items: { type: "object", properties: { nom: S, items: SL } } },
+    autres_sections: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          id: S,
+          titre: S,
+          elements: {
+            type: "array",
+            items: { type: "object", properties: { titre: S, sous_titre: S, date: S, points: SL } },
+          },
+        },
+      },
+    },
     sections: { type: "array", items: { type: "object", properties: { cle: S, titre: S } } },
   },
 };
@@ -94,6 +108,9 @@ Règles absolues :
   - Exemple : FORMATION (avec « Certifications : » dedans) puis LANGUES & CENTRES D'INTÉRÊT (avec « Langues : » et « Intérêts : ») donne
     [{"cle":"formations","titre":"Formation"},{"cle":"certifications","titre":""},…,{"cle":"langues","titre":"Langues & Centres d'intérêt"},{"cle":"centres_interet","titre":""}].
   - Toute section du CV doit figurer dans "sections", y compris certifications et centres_interet.
+- "autres_sections" : toute section qui n'entre dans aucune des cases ci-dessus (ex. Vie associative, Bénévolat, Prix et distinctions, Publications, Activités parascolaires, Engagements, Références…) est conservée ici, JAMAIS perdue ni rangée de force ailleurs.
+  - id : "a1", "a2"… ; titre : le titre exact de la section ; dans "sections", sa cle est "autre:<id>" (ex. "autre:a1") à sa position.
+  - elements : un par élément. "titre" = nom ou rôle (ex. « Trésorier — BDE Centrale »), "sous_titre" = organisation ou lieu s'ils sont écrits à part, "date" = telle qu'écrite, "points" = lignes de description. Pour une simple liste (« Prix : A, B »), un élément par item avec seulement "titre".
 - "groupes_competences" : OBLIGATOIRE dès que les compétences sont présentées en lignes « Catégorie : a • b » (ex. « Outils : GitHub • Power BI • n8n » donne {"nom":"Outils","items":["GitHub","Power BI","n8n"]}). Une entrée par catégorie, noms et éléments exacts. Remplis aussi "competences" avec tous les éléments. Sinon [].
 - Pour un élément sans intitulé de poste (projet), mets son nom COMPLET dans "entreprise" (ex. « CV Optimizer — Projet Personnel », sans le découper), "poste" vide, et sa description dans "points".
 - N'invente jamais d'intitulé de poste : si l'original n'en indique pas, laisse "poste" vide.
@@ -147,8 +164,8 @@ export async function extraireCV(source: { texte?: string; pdf?: Buffer }): Prom
   }
   const extrait = texte.slice(0, 20_000);
   // "medium" : en "low", le modèle perdait des dates ou en inventait.
-  const brut = await genererJSON(SYSTEME_EXTRACTION, `Extrais le CV suivant :\n\n${extrait}`, SCHEMA_CV, "medium");
-  return ancrerLieuxEtDates(normaliserCV(brut), extrait);
+  const brut = await genererJSON(SYSTEME_EXTRACTION, `Extrais le CV suivant :\n\n${extrait}`, SCHEMA_CV, "medium", undefined, 8000); // sortie longue : plafond relevé
+  return ordonnerSections(ancrerLieuxEtDates(normaliserCV(brut), extrait), extrait);
 }
 
 // --- Contrôle des lieux et dates ------------------------------------------
@@ -177,7 +194,9 @@ export function ancrerLieuxEtDates(cv: CV, texte: string): CV {
   const garder = (valeur: string, f: string | null) => {
     if (!valeur || f === null) return valeur;
     const v = normTexte(valeur);
-    return !v || f.includes(` ${v} `) || f.includes(` ${v}`) ? valeur : "";
+    // Tous les mots présents à proximité : « Juillet 2025 » est accepté pour
+    // « Juillet – Août 2025 », « Casablanca, Maroc » refusé si « Maroc » manque.
+    return !v || v.split(" ").every((m) => f.includes(` ${m} `)) ? valeur : "";
   };
   // Date oubliée par le modèle : relue sur la ligne de l'élément.
   const lignes = texte.split("\n");
@@ -265,4 +284,74 @@ export async function adapterCV(base: CV, offre: Offre): Promise<{ cv: CV; analy
     `${offre.texte.slice(0, 7000)}\n\n----\nCV (JSON) :\n${JSON.stringify(numerote)}`;
   const plan = await genererJSON(SYSTEME_ADAPTATION, consigne, SCHEMA_PLAN, "medium");
   return reconstruireAdaptation(base, plan);
+}
+
+// --- Ordre des sections -----------------------------------------------------
+// Le modèle oublie souvent des sections dans la liste "sections". L'ordre est
+// donc recalculé à partir du texte : position du titre de la section, ou à
+// défaut de son premier contenu. Le titre d'une section non listée est relu
+// sur la ligne qui précède son premier contenu quand elle ressemble à un titre.
+
+/** Premier contenu reconnaissable de chaque section. */
+function premierContenu(cv: CV, cle: string): string {
+  const libre = sectionLibre(cv, cle);
+  if (libre) return libre.elements[0]?.titre || libre.elements[0]?.points[0] || "";
+  switch (cle) {
+    case "profil":
+      return cv.profil.slice(0, 60);
+    case "experiences":
+      return cv.experiences[0] ? cv.experiences[0].entreprise || cv.experiences[0].poste : "";
+    case "projets":
+      return cv.projets[0]?.titre ?? "";
+    case "formations":
+      return cv.formations[0] ? cv.formations[0].diplome || cv.formations[0].etablissement : "";
+    case "competences":
+      return cv.groupes_competences[0]?.nom || cv.competences[0] || "";
+    case "langues":
+      return cv.langues[0]?.langue ?? "";
+    case "certifications":
+      return cv.certifications[0] ?? "";
+    case "centres_interet":
+      return cv.centres_interet[0] ?? "";
+  }
+  return "";
+}
+
+const ressembleATitre = (l: string) => {
+  const t = l.trim().replace(/:$/, "").trim();
+  return t.length >= 3 && t.length <= 45 && !/\d/.test(t) && (t === t.toUpperCase() || l.trim().endsWith(":"));
+};
+
+export function ordonnerSections(cv: CV, texte: string): CV {
+  const lignes = texte.split("\n");
+  const normLignes = lignes.map(normTexte);
+  const listees = new Map(cv.sections.map((s) => [s.cle, s.titre]));
+  const avecPosition: (SectionCV & { pos: number })[] = [];
+  for (const sec of sectionsOrdonnees(cv)) {
+    const contenu = normTexte(premierContenu(cv, sec.cle)).slice(0, 40).trim();
+    if (!contenu) continue; // section vide : rien à afficher
+    let titre = listees.has(sec.cle) ? (listees.get(sec.cle) ?? "") : "";
+    if (!listees.has(sec.cle)) {
+      // Titre relu sur la ligne précédant le premier contenu.
+      const i = lignes.findIndex((l) => normTexte(l).includes(contenu));
+      let j = i - 1;
+      while (j >= 0 && !lignes[j].trim()) j--;
+      if (i > 0 && j >= 0 && ressembleATitre(lignes[j])) titre = lignes[j].trim().replace(/:$/, "").trim();
+      else titre = sectionLibre(cv, sec.cle)?.titre || sec.titre;
+    }
+    // Position = numéro de ligne : celle du titre (ligne qui ne contient que
+    // lui, pour ne pas prendre « compétences » au milieu du profil), sinon
+    // celle du premier contenu.
+    const nt = normTexte(titre);
+    const ligneTitre = nt ? normLignes.findIndex((l) => l === nt || (l.startsWith(nt) && l.length <= nt.length + 3)) : -1;
+    const ligneContenu = normLignes.findIndex((l) => l.includes(contenu));
+    const pos = ligneTitre >= 0 && (ligneContenu < 0 || ligneTitre <= ligneContenu) ? ligneTitre : ligneContenu;
+    avecPosition.push({ cle: sec.cle, titre, pos: pos < 0 ? Number.MAX_SAFE_INTEGER : pos });
+  }
+  // Tri stable : une section introuvable garde sa place relative, à la fin.
+  const sections = avecPosition
+    .map((s, i) => ({ ...s, i }))
+    .sort((a, b) => a.pos - b.pos || a.i - b.i)
+    .map(({ cle, titre }) => ({ cle, titre }));
+  return { ...cv, sections };
 }

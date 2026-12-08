@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { CleSection, CV, Experience, Formation, GroupeCompetences, Langue, Projet } from "@/lib/cv-types";
+import type { CleSection, CV, ElementLibre, Experience, Formation, GroupeCompetences, Langue, Projet, SectionLibre } from "@/lib/cv-types";
 import { champ } from "./ui";
 
 // Éditeur du CV structuré : chaque section est modifiable, les listes
@@ -312,6 +312,47 @@ export default function EditeurCV({ cv, onChange }: { cv: CV; onChange: (cv: CV)
           separateur="virgule"
           onChange={(v) => maj({ centres_interet: v })}
           aide="Séparés par des virgules"
+        />
+      </Section>
+
+      <Section titre="Autres sections de votre CV">
+        <p className="text-xs text-gray-500">
+          Sections propres à votre CV (vie associative, prix, bénévolat…), conservées telles quelles et placées comme dans votre CV d&apos;origine.
+        </p>
+        <ListeObjets<SectionLibre>
+          items={cv.autres_sections}
+          onChange={(v) => maj({ autres_sections: v })}
+          vide={{ id: `n${Date.now().toString(36)}`, titre: "", elements: [] }}
+          libelleAjout="Ajouter une section"
+          rendu={(sec, m) => (
+            <>
+              <Champ label="Titre de la section" value={sec.titre} onChange={(v) => m({ titre: v })} />
+              <ListeObjets<ElementLibre>
+                items={sec.elements}
+                onChange={(v) => m({ elements: v })}
+                vide={{ titre: "", sous_titre: "", date: "", points: [] }}
+                libelleAjout="Ajouter un élément"
+                rendu={(el, me) => (
+                  <>
+                    <div className={grille}>
+                      <Champ label="Titre" value={el.titre} onChange={(v) => me({ titre: v })} />
+                      <Champ label="Date" value={el.date} onChange={(v) => me({ date: v })} />
+                      <Champ label="Organisation ou lieu" value={el.sous_titre} onChange={(v) => me({ sous_titre: v })} />
+                    </div>
+                    <ChampListe
+                      label="Description"
+                      valeur={el.points}
+                      separateur="ligne"
+                      onChange={(v) => me({ points: v })}
+                      long
+                      rows={2}
+                      aide="Une ligne par point (facultatif)"
+                    />
+                  </>
+                )}
+              />
+            </>
+          )}
         />
       </Section>
     </div>

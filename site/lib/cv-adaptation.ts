@@ -90,7 +90,8 @@ export function reconstruireAdaptation(base: CV, planBrut: unknown): { cv: CV; a
       ...base.identite,
       titre: typeof plan.titre_cible === "string" && plan.titre_cible.trim() ? plan.titre_cible : base.identite.titre,
     },
-    profil: typeof plan.profil === "string" && plan.profil.trim() ? plan.profil : base.profil,
+    // Pas de profil dans le CV d'origine : on n'en ajoute pas (structure respectée).
+    profil: base.profil && typeof plan.profil === "string" && plan.profil.trim() ? plan.profil : base.profil,
     experiences,
     projets,
     formations,

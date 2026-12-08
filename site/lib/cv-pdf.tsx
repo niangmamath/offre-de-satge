@@ -1,6 +1,6 @@
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { getDocumentProxy } from "unpdf";
-import { SECTIONS_DEFAUT, sectionsOrdonnees, type CleSection, type CV } from "./cv-types";
+import { SECTIONS_DEFAUT, sectionLibre, sectionsOrdonnees, type CleSection, type CV } from "./cv-types";
 
 // Modèle PDF du CV (A4, une colonne, sobre : lisible par les logiciels de
 // tri de CV des recruteurs). Polices standard Helvetica : accents français
@@ -120,6 +120,31 @@ const SEP = "  ·  ";
 const LIBELLE = Object.fromEntries(SECTIONS_DEFAUT.map((x) => [x.cle, x.titre])) as Record<CleSection, string>;
 
 function contenuSection(cv: CV, s: Styles, cle: CleSection, etiquette: string | undefined): React.ReactNode {
+  const libre = sectionLibre(cv, cle);
+  if (cle.startsWith("autre:")) {
+    if (!libre?.elements.length) return null;
+    // Liste simple (éléments réduits à un titre) : une ligne. Sinon, blocs.
+    if (libre.elements.every((el) => !el.sous_titre && !el.date && !el.points.length)) {
+      return <Ligne s={s} etiquette={etiquette} texte={libre.elements.map((el) => el.titre).join(SEP)} />;
+    }
+    return libre.elements.map((el, k) => (
+      <View key={k} style={s.bloc} wrap={false}>
+        {el.titre || el.date ? (
+          <View style={s.ligneTete}>
+            <Text style={[s.gras, s.titreBloc]}>{el.titre}</Text>
+            <Text style={s.date}>{el.date}</Text>
+          </View>
+        ) : null}
+        {el.sous_titre ? <Text style={s.sous}>{el.sous_titre}</Text> : null}
+        {el.points.map((p, j) => (
+          <View key={j} style={s.puce}>
+            <Text style={s.puceSymbole}>•</Text>
+            <Text style={s.puceTexte}>{p}</Text>
+          </View>
+        ))}
+      </View>
+    ));
+  }
   switch (cle) {
     case "profil":
       return cv.profil ? <Text>{cv.profil}</Text> : null;
@@ -207,9 +232,10 @@ function CvDocument({ cv, s }: { cv: CV; s: Styles }) {
           // et pour toute section rattachée elle-même.
           const rattachee = !x.titre && k > 0;
           const suivanteRattachee = !!sections[k + 1] && !sections[k + 1].titre;
-          const etiquette = rattachee || suivanteRattachee ? LIBELLE[x.cle] : undefined;
+          const libelle = LIBELLE[x.cle] ?? sectionLibre(cv, x.cle)?.titre ?? "";
+          const etiquette = rattachee || suivanteRattachee ? libelle : undefined;
           return (
-            <Section key={x.cle} s={s} titre={rattachee ? "" : x.titre || LIBELLE[x.cle]}>
+            <Section key={x.cle} s={s} titre={rattachee ? "" : x.titre || libelle}>
               {contenuSection(cv, s, x.cle, etiquette)}
             </Section>
           );

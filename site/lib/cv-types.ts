@@ -31,7 +31,15 @@ export type CleSection =
   | "competences"
   | "langues"
   | "certifications"
-  | "centres_interet";
+  | "centres_interet"
+  /** Section propre au CV de l'étudiant (« Vie associative », « Prix »…). */
+  | `autre:${string}`;
+
+/** Élément d'une section propre à l'étudiant : tous les champs sont
+ * facultatifs, pour s'adapter à n'importe quel format (liste simple, ou
+ * blocs titre / sous-titre / date / points). */
+export type ElementLibre = { titre: string; sous_titre: string; date: string; points: string[] };
+export type SectionLibre = { id: string; titre: string; elements: ElementLibre[] };
 
 /** Section telle qu'elle figure dans le CV de l'étudiant (ordre + titre).
  * Titre vide : contenu affiché à la suite de la section précédente, avec
@@ -71,6 +79,9 @@ export type CV = {
   /** Compétences rangées par catégorie, comme dans le CV d'origine (vide si
    * le CV n'en a pas). `competences` reste la liste complète, à plat. */
   groupes_competences: GroupeCompetences[];
+  /** Sections du CV d'origine qui n'entrent dans aucune des cases
+   * ci-dessus, conservées telles quelles (titre et contenu). */
+  autres_sections: SectionLibre[];
   /** Ordre et titres des sections du CV d'origine (vide : modèle par défaut). */
   sections: SectionCV[];
 };
@@ -78,9 +89,13 @@ export type CV = {
 /** Sections à afficher, dans l'ordre de l'étudiant ; une section non listée
  * mais remplie (ajoutée dans l'éditeur) vient ensuite avec son titre par défaut. */
 export function sectionsOrdonnees(cv: CV): SectionCV[] {
-  const vues = new Set(cv.sections.map((s) => s.cle));
-  return [...cv.sections, ...SECTIONS_DEFAUT.filter((s) => !vues.has(s.cle))];
+  const vues = new Set<string>(cv.sections.map((s) => s.cle));
+  const libres = cv.autres_sections.map((x): SectionCV => ({ cle: `autre:${x.id}`, titre: x.titre }));
+  return [...cv.sections, ...[...SECTIONS_DEFAUT, ...libres].filter((s) => !vues.has(s.cle))];
 }
+
+export const sectionLibre = (cv: CV, cle: string): SectionLibre | undefined =>
+  cle.startsWith("autre:") ? cv.autres_sections.find((x) => `autre:${x.id}` === cle) : undefined;
 
 /** Analyse produite pour un CV adapté à une offre. */
 export type Analyse = {
@@ -106,6 +121,7 @@ export const CV_VIDE: CV = {
   certifications: [],
   centres_interet: [],
   groupes_competences: [],
+  autres_sections: [],
   sections: [],
 };
 
@@ -124,11 +140,11 @@ const liste = (v: unknown, maxItems: number, maxLen: number): string[] =>
     .filter(Boolean)
     .slice(0, maxItems);
 
-const objets = <T>(v: unknown, maxItems: number, f: (o: Record<string, unknown>) => T): T[] =>
+const objets = <T>(v: unknown, maxItems: number, f: (o: Record<string, unknown>, i: number) => T): T[] =>
   (Array.isArray(v) ? v : [])
     .filter((o): o is Record<string, unknown> => !!o && typeof o === "object")
     .slice(0, maxItems)
-    .map(f);
+    .map((o, i) => f(o, i));
 
 /** Renvoie un CV valide et borné, quelle que soit l'entrée (JSON de l'IA,
  * données envoyées par l'éditeur…). Ne lève jamais d'exception. */
@@ -138,9 +154,27 @@ export function normaliserCV(brut: unknown): CV {
   const groupes = objets(o.groupes_competences, 10, (g) => ({ nom: txt(g.nom, 80), items: liste(g.items, 30, 80) })).filter(
     (g) => g.items.length
   );
+  const ids = new Set<string>();
+  const autres = objets(o.autres_sections, 8, (x, i) => {
+    // Identifiant stable (référencé par `sections`) : celui fourni, sinon a1, a2…
+    let idSec = txt(x.id, 20).replace(/[^\w-]/g, "") || `a${i + 1}`;
+    while (ids.has(idSec)) idSec += "x";
+    ids.add(idSec);
+    return {
+      id: idSec,
+      titre: txt(x.titre, 80),
+      elements: objets(x.elements, 20, (el) => ({
+        titre: txt(el.titre, 200),
+        sous_titre: txt(el.sous_titre, 200),
+        date: txt(el.date, 40),
+        points: liste(el.points, 8, 400),
+      })).filter((el) => el.titre || el.sous_titre || el.points.length),
+    };
+  }).filter((x) => x.elements.length);
+  const clesValides = new Set<string>([...CLES_SECTIONS, ...autres.map((x) => `autre:${x.id}`)]);
   const vues = new Set<string>();
-  const sections = objets(o.sections, 12, (s) => ({ cle: txt(s.cle, 30) as CleSection, titre: txt(s.titre, 80) })).filter(
-    (s) => CLES_SECTIONS.has(s.cle) && !vues.has(s.cle) && !!vues.add(s.cle)
+  const sections = objets(o.sections, 20, (s) => ({ cle: txt(s.cle, 30) as CleSection, titre: txt(s.titre, 80) })).filter(
+    (s) => clesValides.has(s.cle) && !vues.has(s.cle) && !!vues.add(s.cle)
   );
   let competences = liste(o.competences, 40, 80);
   // Compétences par catégorie : la liste à plat doit toutes les contenir
@@ -182,6 +216,7 @@ export function normaliserCV(brut: unknown): CV {
     certifications: liste(o.certifications, 15, 200),
     centres_interet: liste(o.centres_interet, 10, 100),
     groupes_competences: groupes,
+    autres_sections: autres,
     sections,
   };
 }
@@ -228,5 +263,12 @@ export function cvEnTexte(cv: CV): string {
   if (cv.langues.length) l.push("", "LANGUES", cv.langues.map((x) => `${x.langue}${x.niveau ? ` (${x.niveau})` : ""}`).join(", "));
   if (cv.certifications.length) l.push("", "CERTIFICATIONS", cv.certifications.join(", "));
   if (cv.centres_interet.length) l.push("", "CENTRES D'INTÉRÊT", cv.centres_interet.join(", "));
+  for (const s of cv.autres_sections) {
+    l.push("", s.titre.toUpperCase());
+    for (const el of s.elements) {
+      l.push([el.titre, el.sous_titre, el.date && `(${el.date})`].filter(Boolean).join(" — "));
+      for (const p of el.points) l.push(`• ${p}`);
+    }
+  }
   return l.join("\n").trim();
 }

@@ -55,7 +55,8 @@ async function appelerModele(
   instructionSysteme: string,
   consigne: string,
   schema: object,
-  effort: "low" | "medium" | "high"
+  effort: "low" | "medium" | "high",
+  maxTokens?: number
 ): Promise<unknown> {
   const controleur = new AbortController();
   const minuteur = setTimeout(() => controleur.abort(), DELAI_MS);
@@ -76,7 +77,7 @@ async function appelerModele(
         ],
         response_format: { type: "json_schema", json_schema: { name: "reponse", strict: true, schema } },
         temperature: 0.3,
-        max_completion_tokens: Number(process.env.GROQ_MAX_TOKENS || 4000),
+        max_completion_tokens: maxTokens ?? Number(process.env.GROQ_MAX_TOKENS || 4000),
         // gpt-oss est un modèle « qui réfléchit » ; l'effort se règle (ignoré sinon).
         ...(modele.includes("gpt-oss") ? { reasoning_effort: effort } : {}),
       }),
@@ -102,7 +103,8 @@ async function appelerModele(
     }
     // Sortie qui ne respecte pas le schéma : aléatoire, un nouvel essai
     // (ou l'autre modèle) passe en général.
-    if (res.status === 400 && detail.includes("json_validate_failed"))
+    // Réponse tronquée (réflexion + JSON plus longs que le plafond) : idem.
+    if (res.status === 400 && (detail.includes("json_validate_failed") || detail.includes("max completion tokens")))
       throw new IAErreur(`JSON_INVALIDE ${modele} (schéma non respecté)`, true);
     throw new IAErreur(`Groq HTTP ${res.status} : ${detail}`, res.status >= 500);
   }
@@ -145,7 +147,9 @@ export async function genererJSON(
   consigne: string,
   schema: Schema,
   effort: "low" | "medium" | "high" = "low",
-  prefere?: string
+  prefere?: string,
+  /** Plafond de la réponse (réflexion comprise), pour les sorties longues. */
+  maxTokens?: number
 ): Promise<unknown> {
   if (!iaConfiguree()) throw new IAErreur("GROQ_API_KEY non configurée", false);
   const quota = Number(process.env.IA_QUOTA_JOUR || 3000);
@@ -157,7 +161,7 @@ export async function genererJSON(
   let derniere: unknown = null;
   for (const modele of modeles(prefere)) {
     try {
-      return await appelerModele(modele, instructionSysteme, consigne, schemaStrict, effort);
+      return await appelerModele(modele, instructionSysteme, consigne, schemaStrict, effort, maxTokens);
     } catch (e) {
       if (!(e instanceof IAErreur)) throw e;
       if (e.message.startsWith("MODELE_INTROUVABLE")) {
