@@ -31,6 +31,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               <Link prefetch={false} href="/admin/messages" className="hover:text-indigo-700">
                 Messages
               </Link>
+              <Link prefetch={false} href="/admin/utilisateurs" className="hover:text-indigo-700">
+                Utilisateurs
+              </Link>
               <Link prefetch={false} href="/admin/premium" className="hover:text-indigo-700">
                 Premium
               </Link>

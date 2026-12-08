@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getAbonnesStats, type AbonnesStats } from "@/lib/abonnes";
 import { compterMessagesNonTraites } from "@/lib/messages";
 import AdminTriggerButtons from "@/components/AdminTriggerButtons";
+import { statsUtilisateurs } from "@/lib/admin-utilisateurs";
 
 export const dynamic = "force-dynamic";
 
@@ -77,11 +78,12 @@ function formatMaj(iso: string | null): string {
 }
 
 export default async function AdminDashboardPage() {
-  const [offresStats, abonnesStats, derniereMaj, messagesNonTraites] = await Promise.all([
+  const [offresStats, abonnesStats, derniereMaj, messagesNonTraites, utilisateurs] = await Promise.all([
     getOffresStats(),
     getAbonnesStats(),
     getDerniereMaj(),
     compterMessagesNonTraites(),
+    statsUtilisateurs().catch(() => null),
   ]);
 
   return (
@@ -107,6 +109,18 @@ export default async function AdminDashboardPage() {
           <p className="text-3xl font-bold text-gray-900">{abonnesStats?.confirmesActifs ?? "—"}</p>
           <p className="mt-1 text-xs text-gray-500">
             {abonnesStats?.enAttente ?? 0} en attente de confirmation · {abonnesStats?.desabonnes ?? 0} désabonné(s)
+          </p>
+        </Carte>
+
+        <Carte titre="Utilisateurs (comptes étudiants)">
+          <p className="text-3xl font-bold text-gray-900">{utilisateurs?.comptes ?? "—"}</p>
+          <p className="mt-1 text-xs text-gray-500">
+            {utilisateurs
+              ? `${utilisateurs.avecCvBase} avec un CV · ${utilisateurs.ontAdapte} ont adapté · ${utilisateurs.adaptations} adaptation(s) · `
+              : ""}
+            <Link prefetch={false} href="/admin/utilisateurs" className="text-indigo-600 hover:underline">
+              voir les utilisateurs
+            </Link>
           </p>
         </Carte>
 
