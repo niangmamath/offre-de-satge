@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cvEnTexte, normaliserCV, type Analyse, type CV, type StatutDocument } from "@/lib/cv-types";
 import EditeurCV from "./EditeurCV";
+import PanneauLettre from "./PanneauLettre";
+import type { Lettre } from "@/lib/lettre-types";
 import StatutBadge from "./StatutBadge";
 import { boutonPrincipal, boutonSecondaire, envoyer, Erreur } from "./ui";
 
@@ -19,6 +21,7 @@ export type DocumentClient = {
   contenu: CV | null;
   contenu_ia: CV | null;
   analyse: Analyse | null;
+  lettre: Lettre | null;
   erreur: string | null;
   position_file: number | null;
 };
@@ -103,7 +106,7 @@ function Attente({ doc, onRelance }: { doc: DocumentClient; onRelance: () => voi
   );
 }
 
-export default function VueDocument({ initial }: { initial: DocumentClient }) {
+export default function VueDocument({ initial, premium }: { initial: DocumentClient; premium: boolean }) {
   const router = useRouter();
   const [doc, setDoc] = useState(initial);
   const [cv, setCv] = useState<CV | null>(initial.contenu ? normaliserCV(initial.contenu) : null);
@@ -279,6 +282,10 @@ export default function VueDocument({ initial }: { initial: DocumentClient }) {
               setModifie(true);
             }}
           />
+
+          {doc.type === "adapte" ? (
+            <PanneauLettre docId={doc.id} premium={premium} initiale={doc.lettre} nom={cv?.identite.nom ?? ""} />
+          ) : null}
         </>
       )}
     </div>

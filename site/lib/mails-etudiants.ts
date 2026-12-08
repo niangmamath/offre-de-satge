@@ -4,13 +4,13 @@ import { siteUrl } from "./site-url";
 // Mails du compte étudiant. Lèvent une exception si l'envoi échoue :
 // l'appelant décide quoi répondre (ne jamais prétendre qu'un code est parti).
 
-function cadre(titre: string, corps: string): string {
+export function cadre(titre: string, corps: string, piedDePage?: string): string {
   return `
     <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;">
       <h2 style="color:#4338ca;">${logoSvg("#4338ca")}Stages au Maroc</h2>
       <h3 style="color:#111827;margin:0 0 12px;">${titre}</h3>
       ${corps}
-      <p style="color:#999;font-size:12px;margin-top:24px;">Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.</p>
+      <p style="color:#999;font-size:12px;margin-top:24px;">${piedDePage ?? "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message."}</p>
     </div>`;
 }
 

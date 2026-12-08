@@ -2,6 +2,9 @@ import type { Pool } from "pg";
 import { getPool } from "./pg";
 import { ensureSchemaEtudiants } from "./etudiants";
 import { assurerSchema } from "./schema";
+import { preparerPremium, statutPremiumAvec } from "./premium";
+import { QUOTA_GRATUIT_MOIS } from "./premium-config";
+import type { Lettre } from "./lettre-types";
 import { IAErreur } from "./ia";
 import { adapterCV, extraireCV } from "./cv-ia";
 import { normaliserAnalyse, normaliserCV, type Analyse, type CV, type StatutDocument } from "./cv-types";
@@ -59,6 +62,8 @@ const TABLE_SQL = [
    )`,
   "CREATE INDEX IF NOT EXISTS cv_documents_etudiant_idx ON cv_documents (etudiant_id, cree_le DESC)",
   "CREATE INDEX IF NOT EXISTS cv_documents_file_idx ON cv_documents (statut, prochain_essai)",
+  // Lettre de motivation (Pack Premium), rattachée au CV adapté.
+  "ALTER TABLE cv_documents ADD COLUMN IF NOT EXISTS lettre JSONB",
 ];
 
 async function ensureSchema(pool: Pool) {
@@ -91,13 +96,15 @@ export type Document = DocumentResume & {
   contenu: CV | null;
   contenu_ia: CV | null;
   analyse: Analyse | null;
+  lettre: Lettre | null;
+  offre_texte: string | null;
   erreur: string | null;
   position_file: number | null;
 };
 
 // --- Création --------------------------------------------------------------
 
-export type CreationRefus = { refus: string };
+export type CreationRefus = { refus: string; premiumRequis?: boolean };
 
 async function verifierLimites(p: Pool, etudiantId: string): Promise<CreationRefus | null> {
   const { rows } = await p.query<{ en_cours: string; jour: string; total: string }>(
@@ -132,6 +139,11 @@ export async function creerBase(
   return { id: rows[0].id };
 }
 
+const refusQuota = (): CreationRefus => ({
+  refus: `Vous avez utilisé vos ${QUOTA_GRATUIT_MOIS} adaptations gratuites de ce mois-ci. Passez au Pack Premium pour continuer sans limite.`,
+  premiumRequis: true,
+});
+
 export async function creerAdaptation(
   etudiantId: string,
   baseId: string,
@@ -145,15 +157,39 @@ export async function creerAdaptation(
   if (!base.rows[0]) return { refus: "CV de base introuvable." };
   if (base.rows[0].statut !== "termine" || !base.rows[0].contenu)
     return { refus: "Ce CV de base n'est pas encore prêt : attendez la fin de son analyse." };
+  // Quota d'abord, pour que l'étudiant voie la vraie raison du refus (le
+  // contrôle définitif, à l'abri des clics simultanés, est refait plus bas).
+  await preparerPremium();
+  const avant = await statutPremiumAvec(p, etudiantId);
+  if (!avant.premium && (avant.restantes ?? 0) <= 0) return refusQuota();
   const refus = await verifierLimites(p, etudiantId);
   if (refus) return refus;
   const titre = `${offre.titre}${offre.entreprise ? ` — ${offre.entreprise}` : ""}`.slice(0, 200);
-  const { rows } = await p.query<{ id: string }>(
-    `INSERT INTO cv_documents (etudiant_id, type, base_id, titre, offre_slug, offre_titre, offre_entreprise, offre_texte)
-     VALUES ($1, 'adapte', $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [etudiantId, baseId, titre, offre.slug, offre.titre, offre.entreprise || null, offre.texte]
-  );
-  return { id: rows[0].id };
+
+  // Vérification du quota gratuit ET insertion dans la même transaction,
+  // verrouillée par étudiant : deux clics simultanés ne dépassent pas 3.
+  const client = await p.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`quota:${etudiantId}`]);
+    const statut = await statutPremiumAvec(client, etudiantId);
+    if (!statut.premium && (statut.restantes ?? 0) <= 0) {
+      await client.query("ROLLBACK");
+      return refusQuota();
+    }
+    const { rows } = await client.query<{ id: string }>(
+      `INSERT INTO cv_documents (etudiant_id, type, base_id, titre, offre_slug, offre_titre, offre_entreprise, offre_texte)
+       VALUES ($1, 'adapte', $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [etudiantId, baseId, titre, offre.slug, offre.titre, offre.entreprise || null, offre.texte]
+    );
+    await client.query("COMMIT");
+    return { id: rows[0].id };
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 // --- Lecture / modification (toujours restreintes au propriétaire) --------
@@ -173,7 +209,7 @@ export async function lireDocument(etudiantId: string, id: string): Promise<Docu
   const p = await pool();
   const { rows } = await p.query<Document>(
     `SELECT id, type, titre, base_id, offre_slug, offre_titre, offre_entreprise, statut,
-            contenu, contenu_ia, bilan AS analyse, erreur, cree_le, maj_le,
+            contenu, contenu_ia, bilan AS analyse, lettre, offre_texte, erreur, cree_le, maj_le,
             (bilan->>'score_adequation')::int AS score,
             CASE WHEN statut = 'en_attente' THEN (
               SELECT count(*)::int FROM cv_documents a
@@ -183,6 +219,27 @@ export async function lireDocument(etudiantId: string, id: string): Promise<Docu
     [id, etudiantId]
   );
   return rows[0] ?? null;
+}
+
+/** Contenu d'un CV pour l'administrateur (service « On postule pour vous »). */
+export async function lireContenuAdmin(id: string): Promise<{ contenu: unknown; titre: string } | null> {
+  const p = await pool();
+  const { rows } = await p.query<{ contenu: unknown; titre: string }>(
+    "SELECT contenu, titre FROM cv_documents WHERE id = $1 AND statut = 'termine' AND contenu IS NOT NULL",
+    [id]
+  );
+  return rows[0] ?? null;
+}
+
+/** Enregistre la lettre de motivation d'un CV adapté terminé. */
+export async function enregistrerLettre(etudiantId: string, id: string, lettre: Lettre): Promise<boolean> {
+  const p = await pool();
+  const res = await p.query(
+    `UPDATE cv_documents SET lettre = $3, maj_le = now()
+     WHERE id = $1 AND etudiant_id = $2 AND type = 'adapte' AND statut = 'termine'`,
+    [id, etudiantId, JSON.stringify(lettre)]
+  );
+  return (res.rowCount ?? 0) > 0;
 }
 
 export async function enregistrerContenu(

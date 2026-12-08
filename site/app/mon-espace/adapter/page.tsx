@@ -3,6 +3,7 @@ import { exigerEtudiant } from "@/lib/session-page";
 import { listerDocuments } from "@/lib/cv";
 import { lirePreferences } from "@/lib/etudiants";
 import { getVillesAvecCompte } from "@/lib/categories";
+import { statutPremium } from "@/lib/premium";
 import FormulaireAdaptation from "@/components/espace/FormulaireAdaptation";
 
 export const metadata: Metadata = { title: "Adapter mon CV" };
@@ -11,10 +12,11 @@ export default async function Page(props: PageProps<"/mon-espace/adapter">) {
   const sp = await props.searchParams;
   const slug = typeof sp.offre === "string" ? sp.offre.slice(0, 200) : "";
   const e = await exigerEtudiant(`/mon-espace/adapter${slug ? `?offre=${encodeURIComponent(slug)}` : ""}`);
-  const [docs, preferences, villes] = await Promise.all([
+  const [docs, preferences, villes, statut] = await Promise.all([
     listerDocuments(e.id),
     lirePreferences(e.id),
     getVillesAvecCompte(),
+    statutPremium(e.id),
   ]);
   const bases = docs.filter((d) => d.type === "base" && d.statut === "termine").map((d) => ({ id: d.id, titre: d.titre }));
   // Villes sans le libellé générique « Maroc… » (offres sans ville précise).
@@ -33,6 +35,7 @@ export default async function Page(props: PageProps<"/mon-espace/adapter">) {
           offreInitiale={slug || null}
           preferences={preferences}
           villes={listeVilles}
+          statut={statut}
         />
       </div>
     </div>

@@ -26,6 +26,15 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <Link href="/mon-espace/adapter" className="text-indigo-100 hover:text-white">
               Adapter mon CV
             </Link>
+            <Link href="/mon-espace/candidatures" className="text-indigo-100 hover:text-white">
+              On postule pour vous
+            </Link>
+            <Link
+              href="/mon-espace/premium"
+              className="rounded-full bg-white/15 px-3 py-0.5 text-white ring-1 ring-inset ring-white/30 hover:bg-white/25"
+            >
+              Premium
+            </Link>
             <Link href="/mon-espace/compte" className="text-indigo-100 hover:text-white">
               Mon compte
             </Link>

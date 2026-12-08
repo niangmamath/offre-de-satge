@@ -8,7 +8,7 @@ import { CapIcon, CheckIcon, SparkleIcon } from "@/components/icons";
 
 const TITRE = "Adapter son CV à une offre de stage avec l'IA";
 const DESCRIPTION =
-  "Outil gratuit pour adapter votre CV à chaque offre de stage au Maroc (PFE, stage d'été, pré-embauche) : l'IA réorganise votre CV selon l'offre, sans rien inventer. Export PDF.";
+  "Outil pour adapter votre CV à chaque offre de stage au Maroc (PFE, stage d'été, pré-embauche) : l'IA réorganise votre CV selon l'offre, sans rien inventer. Export PDF.";
 
 export const metadata: Metadata = {
   title: TITRE,
@@ -50,7 +50,7 @@ const FAQ = [
   },
   {
     q: "Est-ce gratuit ?",
-    r: "Oui. Il suffit de créer un compte avec votre adresse email pour retrouver vos CV et leur historique.",
+    r: "Oui pour commencer : 3 adaptations de CV gratuites chaque mois, avec l'analyse et l'export PDF. Pour postuler à beaucoup d'offres, le Pack Premium (100 MAD pour 30 jours, sans renouvellement automatique) donne des adaptations illimitées et une lettre de motivation rédigée pour chaque offre. Pas le temps ? Avec « On postule pour vous », nous envoyons 10 candidatures à votre place pour 100 MAD.",
   },
   {
     q: "Puis-je l'utiliser pour une offre publiée ailleurs ?",
@@ -80,7 +80,7 @@ export default function Page() {
           </h1>
           <p className="mt-3 max-w-2xl text-base text-indigo-100">
             L&apos;IA réorganise et reformule votre CV selon l&apos;offre visée : ce qui compte pour le recruteur
-            passe en premier. Sans jamais inventer d&apos;expérience. Gratuit.
+            passe en premier. Sans jamais inventer d&apos;expérience. 3 adaptations offertes chaque mois.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link

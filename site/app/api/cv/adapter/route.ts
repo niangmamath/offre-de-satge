@@ -43,7 +43,10 @@ export async function POST(request: Request) {
   }
 
   const r = await creerAdaptation(e.id, baseId, offre);
-  if ("refus" in r) return erreur(r.refus, 429);
+  if ("refus" in r)
+    return r.premiumRequis
+      ? NextResponse.json({ error: r.refus, premiumRequis: true }, { status: 402 })
+      : erreur(r.refus, 429);
   after(() => traiterFile());
   return NextResponse.json({ id: r.id });
 }

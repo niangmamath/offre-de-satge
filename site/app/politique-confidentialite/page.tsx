@@ -103,6 +103,19 @@ export default function PolitiqueConfidentialite() {
               Vous pouvez supprimer un CV ou votre compte entier (avec toutes
               ses données) à tout moment depuis « Mon compte ».
             </p>
+            <p className="mt-2">
+              Si vous souscrivez au Pack Premium ou au service « On postule
+              pour vous », le paiement est convenu par WhatsApp ; nous
+              conservons la date et le montant de l&apos;activation pour notre
+              comptabilité. Nous ne recevons aucune donnée de carte bancaire.
+              Pour le service « On postule pour vous », vous nous autorisez
+              expressément à transmettre votre CV, votre email et votre
+              téléphone aux recruteurs des offres correspondant à vos critères ;
+              la liste des candidatures envoyées est visible dans votre espace.
+              Des rappels par email (fin d&apos;abonnement, offres) peuvent vous
+              être envoyés ; chaque email commercial contient un lien pour ne
+              plus en recevoir.
+            </p>
           </Section>
 
           <Section titre="Publicité (Google AdSense)">

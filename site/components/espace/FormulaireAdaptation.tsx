@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import DomainesDropdown from "@/components/DomainesDropdown";
 import { DOMAINES_NEWSLETTER } from "@/lib/newsletter-domaines";
+import { NOM_PACK, PACK_PRIX_MAD, QUOTA_GRATUIT_MOIS, type StatutPremium } from "@/lib/premium-config";
 import { boutonPrincipal, boutonSecondaire, champ, envoyer, Erreur } from "./ui";
 
 type Base = { id: string; titre: string };
@@ -33,11 +34,13 @@ export default function FormulaireAdaptation({
   offreInitiale,
   preferences,
   villes,
+  statut,
 }: {
   bases: Base[];
   offreInitiale: string | null;
   preferences: Preferences;
   villes: string[];
+  statut: StatutPremium;
 }) {
   const router = useRouter();
   const [baseId, setBaseId] = useState(bases[0]?.id ?? "");
@@ -60,6 +63,7 @@ export default function FormulaireAdaptation({
 
   const [erreur, setErreur] = useState("");
   const [loading, setLoading] = useState(false);
+  const [quotaEpuise, setQuotaEpuise] = useState(!statut.premium && statut.restantes === 0);
   const premierRendu = useRef(true);
 
   async function choisir(slug: string) {
@@ -145,6 +149,11 @@ export default function FormulaireAdaptation({
     }
     setLoading(true);
     const r = await envoyer("/api/cv/adapter", corps);
+    if (r.status === 402) {
+      setQuotaEpuise(true);
+      setLoading(false);
+      return;
+    }
     if (!r.ok || typeof r.data.id !== "string") {
       setErreur(typeof r.data.error === "string" ? r.data.error : "Le lancement a échoué, réessayez.");
       setLoading(false);
@@ -309,9 +318,35 @@ export default function FormulaireAdaptation({
       )}
 
       <Erreur message={erreur} />
-      <button type="submit" disabled={loading || !baseId || (mode === "site" && !choisie)} className={boutonPrincipal}>
-        {loading ? "Lancement…" : "Adapter mon CV"}
-      </button>
+      {quotaEpuise ? (
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900">
+          <p className="font-semibold">Vous avez utilisé vos {QUOTA_GRATUIT_MOIS} adaptations gratuites de ce mois-ci.</p>
+          <p className="mt-1">
+            Avec le {NOM_PACK} ({PACK_PRIX_MAD} MAD pour 30 jours), adaptez votre CV à autant d&apos;offres que vous voulez
+            et obtenez une lettre de motivation pour chacune.
+          </p>
+          <Link href="/mon-espace/premium" className={`${boutonPrincipal} mt-3`}>
+            Découvrir le {NOM_PACK}
+          </Link>
+        </div>
+      ) : (
+        <>
+          <button type="submit" disabled={loading || !baseId || (mode === "site" && !choisie)} className={boutonPrincipal}>
+            {loading ? "Lancement…" : "Adapter mon CV"}
+          </button>
+          {statut.premium ? (
+            <p className="text-xs font-medium text-emerald-700">{NOM_PACK} actif : adaptations illimitées.</p>
+          ) : (
+            <p className="text-xs text-gray-600">
+              {statut.restantes} adaptation{statut.restantes === 1 ? "" : "s"} gratuite{statut.restantes === 1 ? "" : "s"}{" "}
+              restante{statut.restantes === 1 ? "" : "s"} ce mois-ci ·{" "}
+              <Link href="/mon-espace/premium" className="font-medium text-indigo-600 hover:underline">
+                illimité avec le {NOM_PACK}
+              </Link>
+            </p>
+          )}
+        </>
+      )}
       <p className="text-xs text-gray-500">
         L&apos;IA réorganise et reformule votre CV pour cette offre, sans inventer d&apos;expérience ni de compétence.
         Vous pourrez tout modifier avant de télécharger le PDF.

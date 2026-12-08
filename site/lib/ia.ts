@@ -100,6 +100,10 @@ async function appelerModele(
         "Le CV ou l'offre est trop long pour être traité. Raccourcissez le texte de l'offre puis réessayez."
       );
     }
+    // Sortie qui ne respecte pas le schéma : aléatoire, un nouvel essai
+    // (ou l'autre modèle) passe en général.
+    if (res.status === 400 && detail.includes("json_validate_failed"))
+      throw new IAErreur(`JSON_INVALIDE ${modele} (schéma non respecté)`, true);
     throw new IAErreur(`Groq HTTP ${res.status} : ${detail}`, res.status >= 500);
   }
 
@@ -116,18 +120,20 @@ async function appelerModele(
   try {
     return JSON.parse(texte);
   } catch {
-    throw new IAErreur("JSON invalide renvoyé par Groq", true);
+    throw new IAErreur(`JSON_INVALIDE ${modele} (réponse illisible)`, true);
   }
 }
 
 /** Modèles à essayer dans l'ordre. */
-function modeles(): string[] {
+function modeles(prefere?: string): string[] {
   const principal = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
   const secours = (process.env.GROQ_MODELS_SECOURS ?? process.env.GROQ_MODEL_SECOURS ?? "openai/gpt-oss-120b")
     .split(",")
     .map((m) => m.trim())
     .filter(Boolean);
-  return [...new Set([principal, ...secours])];
+  // `prefere` : modèle à essayer d'abord pour une tâche exigeante (les autres
+  // restent en secours si celui-ci est saturé).
+  return [...new Set([...(prefere ? [prefere] : []), principal, ...secours])];
 }
 
 /** Appel principal : vérifie le plafond quotidien, puis essaie les modèles
@@ -138,7 +144,8 @@ export async function genererJSON(
   instructionSysteme: string,
   consigne: string,
   schema: Schema,
-  effort: "low" | "medium" | "high" = "low"
+  effort: "low" | "medium" | "high" = "low",
+  prefere?: string
 ): Promise<unknown> {
   if (!iaConfiguree()) throw new IAErreur("GROQ_API_KEY non configurée", false);
   const quota = Number(process.env.IA_QUOTA_JOUR || 3000);
@@ -148,13 +155,18 @@ export async function genererJSON(
   const schemaStrict = strict(schema);
   let attenteMin: number | null = null;
   let derniere: unknown = null;
-  for (const modele of modeles()) {
+  for (const modele of modeles(prefere)) {
     try {
       return await appelerModele(modele, instructionSysteme, consigne, schemaStrict, effort);
     } catch (e) {
       if (!(e instanceof IAErreur)) throw e;
       if (e.message.startsWith("MODELE_INTROUVABLE")) {
         console.error(`[ia] modèle ${modele} introuvable, essai du suivant`);
+        derniere = e;
+        continue;
+      }
+      if (e.message.startsWith("JSON_INVALIDE")) {
+        console.warn(`[ia] ${e.message}, essai du suivant`);
         derniere = e;
         continue;
       }
