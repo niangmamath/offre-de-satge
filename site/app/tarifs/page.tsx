@@ -134,11 +134,83 @@ export default function Page() {
               </li>
             ))}
           </ul>
+          <a
+            href="#on-postule-pour-vous"
+            className="mt-5 inline-flex items-center gap-2 rounded-full bg-amber-300 px-4 py-2 text-sm font-semibold text-gray-900 shadow-sm transition hover:bg-amber-200"
+          >
+            Pas le temps ? On postule pour vous : {SERVICE_CANDIDATURES} candidatures pour {SERVICE_PRIX_MAD} MAD ↓
+          </a>
         </div>
       </header>
 
       <main className="mx-auto -mt-16 w-full max-w-5xl flex-1 px-4 pb-12 sm:px-6">
         <GrilleFormules />
+
+        <section id="on-postule-pour-vous" className="mt-12 scroll-mt-6 overflow-hidden rounded-2xl bg-gray-900 text-white shadow-lg">
+          <div className="grid grid-cols-1 gap-8 p-6 sm:p-8 lg:grid-cols-5">
+            <div className="lg:col-span-3">
+              <p className="inline-flex rounded-full bg-amber-300 px-3 py-0.5 text-xs font-bold uppercase tracking-wide text-gray-900">
+                Service clé en main
+              </p>
+              <h2 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">
+                Pas le temps de postuler ? On postule pour vous.
+              </h2>
+              <p className="mt-3 text-base leading-relaxed text-gray-300">
+                Partiels, projet de fin d&apos;études, job étudiant… Chercher des offres et adapter chaque candidature prend
+                des heures. Vous choisissez vos domaines et vos villes : nous trouvons les offres et envoyons{" "}
+                <strong className="text-white">{SERVICE_CANDIDATURES} candidatures en votre nom</strong>, avec votre CV.
+              </p>
+              <ol className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {[
+                  ["Vous choisissez", "Domaines, villes, CV à utiliser. Vous autorisez l'envoi en votre nom."],
+                  ["Nous postulons", `Nous sélectionnons les offres qui correspondent à votre profil et envoyons ${SERVICE_CANDIDATURES} candidatures.`],
+                  ["Vous suivez", "Chaque envoi (poste, entreprise, date) apparaît dans votre espace. Email à la fin."],
+                ].map(([t, d], k) => (
+                  <li key={t} className="rounded-xl bg-white/5 p-4 ring-1 ring-inset ring-white/10">
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-indigo-500 text-sm font-bold">
+                      {k + 1}
+                    </span>
+                    <p className="mt-2 font-semibold">{t}</p>
+                    <p className="mt-1 text-sm leading-relaxed text-gray-400">{d}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <div className="flex flex-col justify-center rounded-2xl bg-white p-6 text-gray-900 lg:col-span-2">
+              <p className="text-sm font-semibold text-indigo-700">« {SERVICE_NOM} »</p>
+              <p className="mt-2">
+                <span className="text-4xl font-extrabold">{SERVICE_PRIX_MAD} MAD</span>
+              </p>
+              <p className="mt-1 text-sm text-gray-600">
+                pour {SERVICE_CANDIDATURES} candidatures, soit {SERVICE_PRIX_MAD / SERVICE_CANDIDATURES} MAD par candidature
+              </p>
+              <ul className="mt-4 space-y-2 text-sm text-gray-700">
+                {[
+                  "Offres choisies selon votre CV et vos critères",
+                  "Suivi de chaque candidature dans votre espace",
+                  "Paiement après échange sur WhatsApp, sans carte bancaire",
+                  "Jamais de mot de passe demandé",
+                ].map((t) => (
+                  <li key={t} className="flex gap-2">
+                    <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    <span>{t}</span>
+                  </li>
+                ))}
+              </ul>
+              <Link
+                href="/mon-espace/candidatures"
+                rel="nofollow"
+                prefetch={false}
+                className="mt-5 inline-flex w-full items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:shadow-md"
+              >
+                Je veux qu&apos;on postule pour moi
+              </Link>
+              <p className="mt-2 text-center text-xs text-gray-500">
+                Nous postulons ; la réponse dépend du recruteur.
+              </p>
+            </div>
+          </div>
+        </section>
 
         <section className="mt-12">
           <h2 className="text-xl font-bold text-gray-900">Quelle offre pour vous ?</h2>
@@ -212,32 +284,6 @@ export default function Page() {
                 </li>
               ))}
             </ul>
-          </div>
-        </section>
-
-        <section className="mt-12 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">Service</p>
-              <h2 className="mt-1 text-lg font-bold text-gray-900">Pas le temps de postuler ? « {SERVICE_NOM} »</h2>
-              <p className="mt-1 text-sm leading-relaxed text-gray-700">
-                Vous choisissez vos domaines et vos villes, nous envoyons <strong>{SERVICE_CANDIDATURES} candidatures</strong>{" "}
-                en votre nom avec votre CV, et vous suivez chaque envoi (poste, entreprise, date) depuis votre espace.
-                Nous ne vous demandons jamais vos mots de passe.
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-2xl font-extrabold text-gray-900">{SERVICE_PRIX_MAD} MAD</p>
-              <p className="text-xs text-gray-500">pour {SERVICE_CANDIDATURES} candidatures</p>
-              <Link
-                href="/mon-espace/candidatures"
-                rel="nofollow"
-                prefetch={false}
-                className="mt-2 inline-block text-sm font-semibold text-indigo-600 hover:underline"
-              >
-                Commander →
-              </Link>
-            </div>
           </div>
         </section>
 
