@@ -2,13 +2,14 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getOffreBySlug, getOffresSimilaires, estRecente, OFFRE_RECENTE_JOURS } from "@/lib/db";
+import { getOffreBySlug, getOffresSimilaires, estIndexable, OFFRE_RECENTE_JOURS } from "@/lib/db";
 import { slugifyLibre } from "@/lib/slug";
 import ShareButton from "@/components/ShareButton";
 import { ChatIcon, CoinIcon } from "@/components/icons";
 import FavoriButton from "@/components/FavoriButton";
 import { siteUrl } from "@/lib/site-url";
 import { infoVille } from "@/lib/geo-maroc";
+import JsonLd from "@/components/JsonLd";
 
 
 const FENETRE_STYLE: Record<string, string> = {
@@ -42,13 +43,23 @@ export async function generateMetadata(props: PageProps<"/offre/[slug]">): Promi
   const offre = await getOffreBySlug(slug);
   if (!offre) return { title: "Offre introuvable" };
 
-  const title = `${offre.poste} — ${offre.entite || "Stage"}`;
+  // Titre et description pensés pour le résultat Google : poste, entreprise
+  // et ville (requêtes du type « stage data casablanca »), puis un résumé
+  // factuel avant l'extrait de l'annonce (souvent un texte de présentation
+  // générique de l'entreprise, peu engageant seul).
+  const villeConnue = offre.ville && !offre.ville.startsWith("Maroc") ? offre.ville : null;
+  const title = `${offre.poste} — ${offre.entite || "Stage"}${villeConnue ? `, ${villeConnue}` : ""}`;
   const source = (offre.texte || offre.description || "").replace(/\s+/g, " ").trim();
-  const description = source
-    ? source.length > 155
-      ? `${source.slice(0, 155).replace(/\s\S*$/, "")}…`
-      : source
-    : `Offre de stage : ${offre.poste} chez ${offre.entite || "une entreprise"} à ${offre.ville || "Maroc"}.`;
+  const resume = [
+    offre.type_stage && !/non précisé/i.test(offre.type_stage) ? `Stage ${offre.type_stage}` : "Stage",
+    villeConnue ? `à ${villeConnue}` : "au Maroc",
+    offre.entite ? `chez ${offre.entite}` : "",
+    offre.domaine ? `(${offre.domaine})` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const brut = source ? `${resume}. ${source}` : `${resume}. Offre publiée sur ${offre.source || "le web"}, candidature sur le site d'origine.`;
+  const description = brut.length > 158 ? `${brut.slice(0, 158).replace(/\s\S*$/, "")}…` : brut;
 
   return {
     title,
@@ -56,19 +67,24 @@ export async function generateMetadata(props: PageProps<"/offre/[slug]">): Promi
     alternates: { canonical: `/offre/${offre.slug}` },
     // Offre périmée : la page reste consultable mais n'est plus proposée à
     // Google (les pages expirées diluaient l'indexation des offres actives).
-    ...(estRecente(offre) && !offre.archivee ? {} : { robots: { index: false, follow: true } }),
+    ...(estIndexable(offre) ? {} : { robots: { index: false, follow: true } }),
     openGraph: { title, description, type: "article" },
     twitter: { card: "summary", title, description },
   };
 }
 
 function JobPostingJsonLd({ offre }: { offre: NonNullable<Awaited<ReturnType<typeof getOffreBySlug>>> }) {
-  if (!offre.date_pub_iso || !estRecente(offre) || offre.archivee) {
+  if (!offre.date_pub_iso || !estIndexable(offre)) {
     return null;
   }
-  // Pas de date d'expiration dans les sources : estimation publication + 30 j.
+  // Pas de date d'expiration dans les sources : publication + 30 j, prolongée
+  // tant que l'offre est revue en ligne (dernier relevé + 14 j). Avant, une
+  // offre de plus de 30 jours, encore ouverte, était marquée expirée.
   const fin = new Date(`${offre.date_pub_iso}T23:59:59Z`);
   fin.setUTCDate(fin.getUTCDate() + OFFRE_RECENTE_JOURS);
+  const vue = new Date(offre.derniere_verification);
+  vue.setUTCDate(vue.getUTCDate() + 14);
+  if (vue > fin) fin.setTime(vue.getTime());
 
   const villeConnue = offre.ville && !offre.ville.startsWith("Maroc") ? offre.ville : null;
   const geo = infoVille(villeConnue);
@@ -82,6 +98,7 @@ function JobPostingJsonLd({ offre }: { offre: NonNullable<Awaited<ReturnType<typ
     datePosted: offre.date_pub_iso,
     validThrough: fin.toISOString(),
     employmentType: "INTERN",
+    ...(offre.domaine ? { industry: offre.domaine } : {}),
     hiringOrganization: { "@type": "Organization", name: offre.entite || "Non précisé" },
     jobLocation: {
       "@type": "Place",
@@ -98,10 +115,7 @@ function JobPostingJsonLd({ offre }: { offre: NonNullable<Awaited<ReturnType<typ
     directApply: false,
     url: `${siteUrl}/offre/${offre.slug}`,
   };
-  return (
-    // eslint-disable-next-line react/no-danger
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(json) }} />
-  );
+  return <JsonLd data={json} />;
 }
 
 export default async function OffreDetailPage(props: PageProps<"/offre/[slug]">) {
@@ -120,6 +134,19 @@ export default async function OffreDetailPage(props: PageProps<"/offre/[slug]">)
   return (
     <div className="flex min-h-full flex-col bg-gray-50">
       <JobPostingJsonLd offre={offre} />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Stages au Maroc", item: siteUrl },
+            ...(villeLien
+              ? [{ "@type": "ListItem", position: 2, name: `Stages à ${villeLien}`, item: `${siteUrl}/stages/${slugifyLibre(villeLien)}` }]
+              : []),
+            { "@type": "ListItem", position: villeLien ? 3 : 2, name: offre.poste, item: `${siteUrl}/offre/${offre.slug}` },
+          ],
+        }}
+      />
 
       <header className="bg-gradient-to-br from-indigo-700 via-violet-700 to-fuchsia-700 px-4 py-6 sm:px-6">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">

@@ -5,6 +5,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import { siteUrl } from "@/lib/site-url";
+import JsonLd from "@/components/JsonLd";
 
 // Google AdSense — publisher client ID. Chargé en afterInteractive pour
 // ne pas bloquer le first paint, et avec `crossOrigin="anonymous"` tel
@@ -71,6 +72,36 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        {/* Identité du site, lue par Google et les moteurs de réponse IA. */}
+        <JsonLd
+          data={{
+            "@context": "https://schema.org",
+            "@graph": [
+              {
+                "@type": "Organization",
+                "@id": `${siteUrl}/#organisation`,
+                name: "Stages au Maroc",
+                url: siteUrl,
+                logo: `${siteUrl}/icon.svg`,
+                description,
+                areaServed: { "@type": "Country", name: "Maroc" },
+              },
+              {
+                "@type": "WebSite",
+                "@id": `${siteUrl}/#site`,
+                name: "Stages au Maroc",
+                url: siteUrl,
+                inLanguage: "fr-MA",
+                publisher: { "@id": `${siteUrl}/#organisation` },
+                potentialAction: {
+                  "@type": "SearchAction",
+                  target: { "@type": "EntryPoint", urlTemplate: `${siteUrl}/?q={search_term_string}` },
+                  "query-input": "required name=search_term_string",
+                },
+              },
+            ],
+          }}
+        />
         {children}
         <Analytics />
         <SpeedInsights />

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CapIcon, CheckIcon, SparkleIcon } from "@/components/icons";
+import JsonLd from "@/components/JsonLd";
+import { siteUrl } from "@/lib/site-url";
+import { FORMULES, QUOTA_GRATUIT_SEMAINE } from "@/lib/premium-config";
 
 // Page publique et indexable de la fonctionnalité « Adapter mon CV ». Les
 // pages de l'espace étudiant (/mon-espace, /connexion, /inscription) sont
@@ -8,7 +11,7 @@ import { CapIcon, CheckIcon, SparkleIcon } from "@/components/icons";
 
 const TITRE = "Adapter son CV à une offre de stage avec l'IA";
 const DESCRIPTION =
-  "Outil pour adapter votre CV à chaque offre de stage au Maroc (PFE, stage d'été, pré-embauche) : l'IA réorganise votre CV selon l'offre, sans rien inventer. Export PDF.";
+  "Outil pour adapter votre CV à chaque offre de stage au Maroc (PFE, stage d'été, pré-embauche) : l'IA reformule votre CV avec les mots-clés de l'offre, en gardant votre structure et sans rien inventer. Export PDF.";
 
 export const metadata: Metadata = {
   title: TITRE,
@@ -31,7 +34,7 @@ const ETAPES = [
   {
     titre: "Récupérez un CV ciblé",
     texte:
-      "Profil réécrit, expériences et compétences remises en avant selon l'offre, plus une analyse : points forts, compétences manquantes, conseils.",
+      "Profil et expériences reformulés avec le vocabulaire de l'offre, compétences pertinentes en premier, vos sections gardées telles quelles. Plus une analyse : points forts, compétences manquantes, conseils.",
   },
   {
     titre: "Modifiez et téléchargez",
@@ -46,7 +49,7 @@ const FAQ = [
   },
   {
     q: "L'IA peut-elle inventer des expériences ou des compétences ?",
-    r: "Non. L'outil ne fait que reformuler et réorganiser ce qui figure déjà dans votre CV : les entreprises, dates, diplômes et compétences sont repris tels quels. Si l'offre demande une compétence que vous n'avez pas, elle apparaît dans l'analyse comme « compétence manquante », jamais dans le CV.",
+    r: "Non. L'outil ne fait que reformuler ce qui figure déjà dans votre CV, en gardant vos sections et leur ordre : les entreprises, dates, diplômes et compétences sont repris tels quels. Si l'offre demande une compétence que vous n'avez pas, elle apparaît dans l'analyse comme « compétence manquante », jamais dans le CV.",
   },
   {
     q: "Est-ce gratuit ?",
@@ -69,6 +72,32 @@ const FAQ = [
 export default function Page() {
   return (
     <div className="flex min-h-full flex-col bg-gray-50">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "WebApplication",
+              name: "Adapter mon CV — Stages au Maroc",
+              url: `${siteUrl}/adapter-mon-cv`,
+              applicationCategory: "BusinessApplication",
+              operatingSystem: "Web",
+              inLanguage: "fr",
+              description: DESCRIPTION,
+              publisher: { "@id": `${siteUrl}/#organisation` },
+              offers: [
+                { "@type": "Offer", name: "Gratuit", price: "0", priceCurrency: "MAD", description: `${QUOTA_GRATUIT_SEMAINE} adaptations de CV par semaine` },
+                { "@type": "Offer", name: FORMULES.essentiel.nom, price: String(FORMULES.essentiel.prix), priceCurrency: "MAD", description: `${FORMULES.essentiel.adaptations} adaptations sur 30 jours, lettres de motivation incluses` },
+                { "@type": "Offer", name: FORMULES.illimite.nom, price: String(FORMULES.illimite.prix), priceCurrency: "MAD", description: "Adaptations illimitées pendant 30 jours, lettres de motivation incluses" },
+              ],
+            },
+            {
+              "@type": "FAQPage",
+              mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.r } })),
+            },
+          ],
+        }}
+      />
       <header className="bg-gradient-to-br from-indigo-700 via-violet-700 to-fuchsia-700 px-4 py-10 sm:px-6 sm:py-14">
         <div className="mx-auto max-w-3xl">
           <Link href="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-white">
@@ -79,8 +108,8 @@ export default function Page() {
             Adaptez votre CV à chaque offre de stage, en un clic
           </h1>
           <p className="mt-3 max-w-2xl text-base text-indigo-100">
-            L&apos;IA réorganise et reformule votre CV selon l&apos;offre visée : ce qui compte pour le recruteur
-            passe en premier. Sans jamais inventer d&apos;expérience. 3 adaptations offertes chaque semaine.
+            L&apos;IA reformule votre CV avec les mots-clés de l&apos;offre visée, en gardant vos sections et votre
+            structure. Sans jamais inventer d&apos;expérience. 3 adaptations offertes chaque semaine.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link

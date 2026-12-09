@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import JsonLd from "@/components/JsonLd";
+import { siteUrl } from "@/lib/site-url";
 import Link from "next/link";
 import { CapIcon, CheckIcon, SparkleIcon } from "@/components/icons";
 import GrilleFormules from "@/components/GrilleFormules";
@@ -100,13 +102,46 @@ const FAQ = [
 ];
 
 function FaqJsonLd() {
+  const offre = (nom: string, prix: number, description: string) => ({
+    "@type": "Offer",
+    name: nom,
+    price: String(prix),
+    priceCurrency: "MAD",
+    description,
+    url: `${siteUrl}/tarifs`,
+  });
   const json = {
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.r } })),
+    "@graph": [
+      {
+        "@type": "FAQPage",
+        mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.r } })),
+      },
+      {
+        // Prix exacts, lisibles par les moteurs : « combien coûte… ? ».
+        "@type": "Service",
+        name: "Adaptation de CV et lettres de motivation pour stages au Maroc",
+        serviceType: "Aide à la candidature de stage",
+        provider: { "@id": `${siteUrl}/#organisation` },
+        areaServed: { "@type": "Country", name: "Maroc" },
+        hasOfferCatalog: {
+          "@type": "OfferCatalog",
+          name: "Nos offres",
+          itemListElement: [
+            offre("Gratuit", 0, `${QUOTA_GRATUIT_SEMAINE} adaptations de CV par semaine, analyse de l'offre, export PDF`),
+            offre(
+              FORMULES.essentiel.nom,
+              FORMULES.essentiel.prix,
+              `${FORMULES.essentiel.adaptations} adaptations de CV sur ${DUREE_JOURS} jours, lettre de motivation pour chaque offre`
+            ),
+            offre(FORMULES.illimite.nom, FORMULES.illimite.prix, `Adaptations de CV illimitées pendant ${DUREE_JOURS} jours, lettres de motivation incluses`),
+            offre(SERVICE_NOM, SERVICE_PRIX_MAD, `${SERVICE_CANDIDATURES} candidatures envoyées à votre place`),
+          ],
+        },
+      },
+    ],
   };
-  // eslint-disable-next-line react/no-danger
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(json) }} />;
+  return <JsonLd data={json} />;
 }
 
 export default function Page() {

@@ -1,4 +1,5 @@
 import type { Offre } from "@/lib/db";
+import JsonLd from "@/components/JsonLd";
 
 type Contexte =
   | { type: "ville"; nom: string }
@@ -196,8 +197,7 @@ export default function CategorieFAQ({
 
   return (
     <section className="mt-10 border-t border-gray-100 pt-8">
-      {/* eslint-disable-next-line react/no-danger */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }} />
+      <JsonLd data={faqLd} />
       <h2 className="text-lg font-semibold text-gray-900">Questions fréquentes</h2>
       <div className="mt-4 divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
         {qr.map((item, i) => (

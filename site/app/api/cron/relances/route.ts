@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { executerRelances } from "@/lib/relances";
+import { soumettreNouveautes } from "@/lib/indexnow";
 
 export const maxDuration = 300;
 
@@ -11,5 +12,9 @@ export async function GET(request: Request) {
   }
   const bilan = await executerRelances();
   console.log("[relances]", JSON.stringify(bilan));
-  return NextResponse.json({ status: "ok", ...bilan });
+  // Même cron quotidien (après le scraping de 6 h) : nouvelles offres
+  // signalées aux moteurs via IndexNow. Un échec ne bloque pas les relances.
+  const indexnow = await soumettreNouveautes().catch((e) => ({ erreur: String(e) }));
+  console.log("[indexnow]", JSON.stringify(indexnow));
+  return NextResponse.json({ status: "ok", ...bilan, indexnow });
 }

@@ -35,6 +35,21 @@ export function estRecente(o: Pick<Offre, "age_jours">): boolean {
   return o.age_jours !== null && o.age_jours <= OFFRE_RECENTE_JOURS;
 }
 
+/** Une offre reste proposée à Google (indexation, JobPosting, sitemap) tant
+ * qu'elle est encore en ligne à sa source : non archivée par le pipeline et
+ * revue lors d'un relevé récent. Les stages PFE restent souvent ouverts
+ * plusieurs mois : la coupure fixe à 30 jours retirait de Google des offres
+ * toujours actives (409 en décembre 2026), dont celles qui apportaient des
+ * clics. Plafond de 120 jours pour les annonces qui ne sont jamais retirées. */
+export const OFFRE_INDEXABLE_JOURS = 120;
+const VERIFICATION_MAX_JOURS = 14; // relevé en panne plus longtemps : prudence
+
+export function estIndexable(o: Pick<Offre, "age_jours" | "derniere_verification" | "archivee">): boolean {
+  if (o.archivee || o.age_jours === null || o.age_jours > OFFRE_INDEXABLE_JOURS) return false;
+  const vue = new Date(o.derniere_verification).getTime();
+  return Number.isFinite(vue) && Date.now() - vue <= VERIFICATION_MAX_JOURS * 86_400_000;
+}
+
 export type OffreAdmin = Offre & { masque: boolean; manuel: boolean };
 
 /** null = DATABASE_URL absente (site pas encore relié à une base) — distinct

@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { connection } from "next/server";
-import { getOffres, estRecente } from "@/lib/db";
+import { getOffres, estIndexable } from "@/lib/db";
 import {
   getVillesAvecCompte,
   getDomainesAvecCompte,
@@ -50,9 +50,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly" as const,
       priority: 0.6,
     })),
-    // Offres de 30 jours ou moins seulement : les plus anciennes sont en
-    // noindex (cf. app/offre/[slug]/page.tsx) et diluaient l'exploration.
-    ...offres.filter(estRecente).map((o) => ({
+    // Offres encore en ligne à leur source seulement (cf. estIndexable) : les
+    // autres sont en noindex (cf. app/offre/[slug]/page.tsx).
+    ...offres.filter(estIndexable).map((o) => ({
       url: `${siteUrl}/offre/${o.slug}`,
       // premiere_detection (stable) et non derniere_verification, réécrite à
       // chaque scraping : le sitemap annonçait chaque jour les ~550 offres

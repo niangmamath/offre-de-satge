@@ -1,4 +1,5 @@
 import Link from "next/link";
+import JsonLd from "@/components/JsonLd";
 import type { Offre } from "@/lib/db";
 import { siteUrl } from "@/lib/site-url";
 import OffreCard from "./OffreCard";
@@ -60,11 +61,9 @@ export default function CategorieLanding({
   return (
     <div className="flex min-h-full flex-col bg-gray-50">
       {offres.length > 0 ? (
-        /* eslint-disable-next-line react/no-danger */
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListLd) }} />
+        <JsonLd data={itemListLd} />
       ) : null}
-      {/* eslint-disable-next-line react/no-danger */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }} />
+      <JsonLd data={breadcrumbLd} />
 
       <header className="relative overflow-hidden bg-gradient-to-br from-indigo-700 via-violet-700 to-fuchsia-700">
         <div

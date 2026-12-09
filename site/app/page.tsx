@@ -1,5 +1,7 @@
 import Link from "next/link";
+import JsonLd from "@/components/JsonLd";
 import { connection } from "next/server";
+import { siteUrl } from "@/lib/site-url";
 import { getDerniereMaj, getOffresCartes, type Offre } from "@/lib/db";
 import OffresExplorerShell from "@/components/OffresExplorerShell";
 import OffreCard from "@/components/OffreCard";
@@ -17,13 +19,70 @@ function ItemListJsonLd({ offres }: { offres: Offre[] }) {
     itemListElement: offres.slice(0, 50).map((o, i) => ({
       "@type": "ListItem",
       position: i + 1,
-      url: `/offre/${o.slug}`,
+      url: `${siteUrl}/offre/${o.slug}`,
       name: o.poste,
     })),
   };
+  return <JsonLd data={json} />;
+}
+
+// Présentation factuelle + FAQ : ce que lisent et citent les moteurs de
+// réponse IA quand on leur demande où trouver un stage au Maroc.
+function APropos({ total, villes, domaines }: { total: number; villes: number; domaines: number }) {
+  const faq = [
+    {
+      q: "Où trouver un stage PFE au Maroc ?",
+      r: `Stages au Maroc rassemble sur une seule page les offres de stage publiées sur LinkedIn, Rekrute.com et Stagiaires.ma : ${total} offres actuellement, dans ${villes} villes et ${domaines} domaines. Une page dédiée liste les stages PFE 2027, et chaque ville (Casablanca, Rabat, Tanger, Marrakech…) a sa propre page.`,
+    },
+    {
+      q: "Le site est-il gratuit ?",
+      r: "Oui. La consultation des offres et les alertes email sont gratuites, sans inscription. L'outil d'adaptation de CV offre 3 adaptations gratuites par semaine ; des offres payantes (dès 99 MAD) ajoutent davantage d'adaptations et une lettre de motivation par offre.",
+    },
+    {
+      q: "Comment postuler à une offre ?",
+      r: "Chaque fiche d'offre renvoie vers l'annonce d'origine (LinkedIn, Rekrute, Stagiaires.ma ou site de l'entreprise), où se fait la candidature. Avant d'envoyer votre CV, vous pouvez l'adapter à l'offre avec l'outil « Adapter mon CV ».",
+    },
+    {
+      q: "Les offres sont-elles à jour ?",
+      r: "Les sources sont relevées automatiquement chaque jour. Les offres publiées il y a plus de 30 jours ne sont plus mises en avant, et celles retirées de leur site d'origine disparaissent.",
+    },
+    {
+      q: "Quels types de stage sont proposés ?",
+      r: "Stage de fin d'études (PFE), stage pré-embauche, stage d'été, stage d'initiation ou d'observation, dans tous les domaines : informatique, data, ingénierie, finance, audit, marketing, ressources humaines, logistique…",
+    },
+  ];
   return (
-    // eslint-disable-next-line react/no-danger
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(json) }} />
+    <section className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.r } })),
+        }}
+      />
+      <h2 className="text-lg font-bold text-gray-900">À propos de Stages au Maroc</h2>
+      <p className="mt-2 max-w-3xl text-sm text-gray-600">
+        Stages au Maroc est un site gratuit qui recense chaque jour les offres de stage au Maroc, collectées
+        automatiquement depuis LinkedIn, Rekrute.com et Stagiaires.ma : {total} offres dans {villes} villes et{" "}
+        {domaines} domaines. Il propose aussi un outil pour{" "}
+        <Link href="/adapter-mon-cv" className="font-medium text-indigo-600 hover:underline">
+          adapter son CV à chaque offre avec l&apos;IA
+        </Link>
+        , sans rien inventer, et des{" "}
+        <Link href="/tarifs" className="font-medium text-indigo-600 hover:underline">
+          offres pour postuler davantage
+        </Link>
+        .
+      </p>
+      <div className="mt-5 divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
+        {faq.map((f) => (
+          <details key={f.q} className="group p-4">
+            <summary className="cursor-pointer list-none text-sm font-semibold text-gray-900">{f.q}</summary>
+            <p className="mt-2 text-sm text-gray-600">{f.r}</p>
+          </details>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -135,6 +194,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
       </OffresExplorerShell>
 
       <MaillageInterne />
+
+      <APropos total={offres.length} villes={villes.length} domaines={domaines.length} />
 
       <footer className="mt-auto border-t border-gray-200 bg-white">
         <div
