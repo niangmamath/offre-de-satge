@@ -1,6 +1,7 @@
 import { poolPremium, CONSOMMEES, DEBUT_SEMAINE } from "./premium";
 import { normaliserCV, SECTIONS_DEFAUT, sectionsOrdonnees, sectionLibre, type CV } from "./cv-types";
 import type { Formule } from "./premium-config";
+import { SCORE_SQL } from "./cv";
 
 // Vue admin complète des comptes étudiants : TOUS les comptes (vérifiés ou
 // non), avec leur activité (CV de base, adaptations, lettres, candidatures,
@@ -148,7 +149,7 @@ export async function ficheUtilisateur(id: string): Promise<{
   if (!u) return null;
   const [docs, paiements, commandes, relances] = await Promise.all([
     p.query<Omit<DocumentAdmin, "cv"> & { contenu: unknown }>(
-      `SELECT id, type, titre, offre_titre, offre_entreprise, statut, (bilan->>'score_adequation')::int AS score,
+      `SELECT id, type, titre, offre_titre, offre_entreprise, statut, ${SCORE_SQL} AS score,
               lettre IS NOT NULL AS lettre, erreur,
               CASE WHEN source_pdf IS NOT NULL THEN 'pdf' WHEN source_texte IS NOT NULL THEN 'texte' END AS source,
               cree_le, contenu

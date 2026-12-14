@@ -203,11 +203,18 @@ export async function creerAdaptation(
 
 // --- Lecture / modification (toujours restreintes au propriétaire) --------
 
+/** Score d'adéquation en %, corrigé pour les analyses où le modèle avait
+ * répondu sur 10 (« 6 » pour 60 %, cf. normaliserAnalyse) : appliqué à la
+ * lecture, les analyses déjà enregistrées sont donc corrigées aussi. */
+export const SCORE_SQL = `(CASE WHEN (bilan->>'score_adequation')::int BETWEEN 1 AND 10
+    AND jsonb_array_length(COALESCE(bilan->'points_forts', '[]'::jsonb)) > 0
+  THEN (bilan->>'score_adequation')::int * 10 ELSE (bilan->>'score_adequation')::int END)`;
+
 export async function listerDocuments(etudiantId: string): Promise<DocumentResume[]> {
   const p = await pool();
   const { rows } = await p.query<DocumentResume>(
     `SELECT id, type, titre, offre_titre, offre_entreprise, statut,
-            (bilan->>'score_adequation')::int AS score, cree_le, maj_le
+            ${SCORE_SQL} AS score, cree_le, maj_le
      FROM cv_documents WHERE etudiant_id = $1 ORDER BY cree_le DESC`,
     [etudiantId]
   );
@@ -219,7 +226,7 @@ export async function lireDocument(etudiantId: string, id: string): Promise<Docu
   const { rows } = await p.query<Document>(
     `SELECT id, type, titre, base_id, offre_slug, offre_titre, offre_entreprise, statut,
             contenu, contenu_ia, bilan AS analyse, lettre, offre_texte, erreur, cree_le, maj_le,
-            (bilan->>'score_adequation')::int AS score,
+            ${SCORE_SQL} AS score,
             CASE WHEN statut = 'en_attente' THEN (
               SELECT count(*)::int FROM cv_documents a
               WHERE a.statut IN ('en_attente', 'en_cours') AND a.cree_le < d.cree_le
@@ -227,7 +234,9 @@ export async function lireDocument(etudiantId: string, id: string): Promise<Docu
      FROM cv_documents d WHERE id = $1 AND etudiant_id = $2`,
     [id, etudiantId]
   );
-  return rows[0] ?? null;
+  const doc = rows[0];
+  if (!doc) return null;
+  return doc.analyse ? { ...doc, analyse: normaliserAnalyse(doc.analyse) } : doc;
 }
 
 /** Contenu d'un CV pour l'administrateur (service « On postule pour vous »). */
@@ -336,6 +345,16 @@ async function executer(p: Pool, t: Tache): Promise<void> {
     const cv = await extraireCV(
       t.source_pdf ? { pdf: t.source_pdf } : { texte: t.source_texte ?? "" }
     );
+    // Rien d'exploitable (cas réel : une offre de stage collée à la place du
+    // CV) : un CV vide ne permettrait aucune adaptation, on le dit tout de suite.
+    if (!cv.experiences.length && !cv.formations.length && !cv.competences.length && !cv.projets.length) {
+      throw new IAErreur(
+        "CV vide après extraction",
+        false,
+        null,
+        "Ce texte ne ressemble pas à un CV : aucune expérience, formation ni compétence n'a été trouvée. Vérifiez que vous avez bien collé le texte de VOTRE CV (et non une offre de stage), ou importez votre CV en PDF."
+      );
+    }
     // Le PDF d'origine n'est plus utile une fois extrait : on ne le garde pas.
     await p.query(
       `UPDATE cv_documents SET statut = 'termine', contenu = $2, contenu_ia = $2, source_pdf = NULL,

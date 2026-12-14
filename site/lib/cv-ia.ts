@@ -133,6 +133,7 @@ Règles absolues — l'étudiant sera interrogé en entretien sur chaque ligne :
 - "titre_cible" : titre court pour l'en-tête du CV, cohérent avec le profil réel.
 - "profil" : 3 à 4 phrases d'accroche adaptées à l'offre, uniquement à partir du CV.
 - "analyse.competences_manquantes" : ce que l'offre demande et que le CV ne montre pas (ne les ajoute pas au CV).
+- "analyse.score_adequation" : adéquation du CV avec l'offre, en POURCENTAGE, entier de 0 à 100 (ex. 65), jamais une note sur 10.
 - "analyse.conseils" : conseils concrets et honnêtes pour cette candidature.
 - "analyse.mots_cles_offre" : 5 à 15 mots-clés importants de l'offre.
 - Rédige dans la langue de l'offre (français par défaut).

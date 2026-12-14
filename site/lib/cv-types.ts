@@ -223,7 +223,11 @@ export function normaliserCV(brut: unknown): CV {
 
 export function normaliserAnalyse(brut: unknown): Analyse {
   const o = (brut && typeof brut === "object" ? brut : {}) as Record<string, unknown>;
-  const score = Number(o.score_adequation);
+  let score = Number(o.score_adequation);
+  // Le modèle répond parfois sur 10 (« 6 » pour 60 %) : affiché « 6 % », le
+  // score décourageait l'étudiant. Une note de 1 à 10 accompagnée de points
+  // forts est une note sur 10 ; un vrai score aussi bas n'en aurait pas.
+  if (Number.isFinite(score) && score > 0 && score <= 10 && liste(o.points_forts, 8, 300).length > 0) score *= 10;
   return {
     score_adequation: Number.isFinite(score) ? Math.max(0, Math.min(100, Math.round(score))) : 0,
     points_forts: liste(o.points_forts, 8, 300),
