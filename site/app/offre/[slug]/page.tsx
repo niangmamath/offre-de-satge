@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getOffreBySlug, getOffresSimilaires, estIndexable, OFFRE_RECENTE_JOURS } from "@/lib/db";
+import { getOffreBySlug, getOffresSimilaires, getContexteOffre, estIndexable, OFFRE_RECENTE_JOURS } from "@/lib/db";
+import { competencesCitees } from "@/lib/competences";
 import { slugifyLibre } from "@/lib/slug";
 import ShareButton from "@/components/ShareButton";
 import { ChatIcon, CoinIcon } from "@/components/icons";
@@ -99,6 +100,9 @@ function JobPostingJsonLd({ offre }: { offre: NonNullable<Awaited<ReturnType<typ
     validThrough: fin.toISOString(),
     employmentType: "INTERN",
     ...(offre.domaine ? { industry: offre.domaine } : {}),
+    ...(competencesCitees(offre.texte || offre.description || "").length
+      ? { skills: competencesCitees(offre.texte || offre.description || "").join(", ") }
+      : {}),
     hiringOrganization: { "@type": "Organization", name: offre.entite || "Non précisé" },
     jobLocation: {
       "@type": "Place",
@@ -128,8 +132,13 @@ export default async function OffreDetailPage(props: PageProps<"/offre/[slug]">)
   if (!offre) notFound();
 
   const style = FENETRE_STYLE[offre.fenetre] ?? FENETRE_STYLE.INCONNUE;
-  const similaires = await getOffresSimilaires(offre);
+  const [similaires, contexte] = await Promise.all([getOffresSimilaires(offre), getContexteOffre(offre)]);
   const villeLien = offre.ville && !offre.ville.startsWith("Maroc") ? offre.ville : null;
+  const competences = competencesCitees(offre.texte || offre.description || "");
+  const joursEnLigne = Math.max(
+    0,
+    Math.floor((Date.now() - new Date(offre.date_pub_iso ?? offre.premiere_detection).getTime()) / 86_400_000)
+  );
 
   return (
     <div className="flex min-h-full flex-col bg-gray-50">
@@ -211,6 +220,62 @@ export default async function OffreDetailPage(props: PageProps<"/offre/[slug]">)
               </Badge>
             ) : null}
           </div>
+
+          {/* Contenu propre au site : compétences repérées dans l'annonce et
+              chiffres tirés de notre base (rien n'est déduit ni inventé). */}
+          <section className="mt-6 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-indigo-800">En bref</h2>
+            {competences.length ? (
+              <div className="mt-3">
+                <p className="text-xs font-medium text-gray-600">Compétences citées dans l&apos;annonce</p>
+                <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                  {competences.map((c) => (
+                    <li key={c} className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200">
+                      {c}
+                    </li>
+                  ))}
+                </ul>
+                {offre.archivee ? null : (
+                  <p className="mt-2 text-xs text-gray-600">
+                    Votre CV les met-il en avant ?{" "}
+                    <Link
+                      href={`/mon-espace/adapter?offre=${encodeURIComponent(offre.slug)}`}
+                      rel="nofollow"
+                      prefetch={false}
+                      className="font-medium text-indigo-700 underline"
+                    >
+                      Adaptez-le à cette offre
+                    </Link>{" "}
+                    : 3 adaptations gratuites par semaine.
+                  </p>
+                )}
+              </div>
+            ) : null}
+            <ul className="mt-3 space-y-1 text-sm text-gray-700">
+              <li>
+                {offre.archivee
+                  ? "Offre retirée de son site d'origine."
+                  : `En ligne depuis ${joursEnLigne} jour${joursEnLigne > 1 ? "s" : ""}, toujours disponible au dernier relevé (${new Date(offre.derniere_verification).toLocaleDateString("fr-FR", { dateStyle: "long", timeZone: "Africa/Casablanca" })}).`}
+              </li>
+              {offre.entite && contexte.entreprise > 1 ? (
+                <li>
+                  {offre.entite} propose actuellement{" "}
+                  <Link href={`/entreprises/${slugifyLibre(offre.entite)}`} className="font-medium text-indigo-700 hover:underline">
+                    {contexte.entreprise} offres de stage
+                  </Link>{" "}
+                  sur le site.
+                </li>
+              ) : null}
+              {offre.domaine && villeLien && contexte.domaineVille > 0 ? (
+                <li>
+                  <Link href={`/domaine/${slugifyLibre(offre.domaine)}`} className="font-medium text-indigo-700 hover:underline">
+                    {contexte.domaineVille} autre{contexte.domaineVille > 1 ? "s" : ""} stage{contexte.domaineVille > 1 ? "s" : ""} en {offre.domaine}
+                  </Link>{" "}
+                  à {villeLien} en ce moment.
+                </li>
+              ) : null}
+            </ul>
+          </section>
 
           {offre.texte || offre.description ? (
             <section className="mt-6">

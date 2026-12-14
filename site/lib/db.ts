@@ -107,7 +107,22 @@ export async function getOffreBySlug(slug: string): Promise<Offre | null> {
   return rows[0] ?? null;
 }
 
-export type OffreSimilaire = Pick<Offre, "slug" | "poste" | "entite" | "ville" | "date_pub_iso">;
+/** Chiffres propres au site autour d'une offre (encadré « En bref »). */
+export async function getContexteOffre(
+  offre: Pick<Offre, "slug" | "entite" | "domaine" | "ville">
+): Promise<{ entreprise: number; domaineVille: number }> {
+  const pool = getPool();
+  if (!pool) return { entreprise: 0, domaineVille: 0 };
+  const { rows } = await pool.query<{ entreprise: number; domaine_ville: number }>(
+    `SELECT
+       (SELECT count(*) FROM offres WHERE masque = FALSE AND archivee = FALSE AND entite = $1)::int AS entreprise,
+       (SELECT count(*) FROM offres WHERE masque = FALSE AND archivee = FALSE AND domaine = $2 AND ville = $3 AND slug <> $4)::int AS domaine_ville`,
+    [offre.entite, offre.domaine, offre.ville, offre.slug]
+  );
+  return { entreprise: rows[0]?.entreprise ?? 0, domaineVille: rows[0]?.domaine_ville ?? 0 };
+}
+
+export type OffreSimilaire =Pick<Offre, "slug" | "poste" | "entite" | "ville" | "date_pub_iso">;
 
 /** Offres récentes du même domaine ou de la même ville (même domaine ET même
  * ville d'abord) : contenu propre au site + maillage interne entre pages
