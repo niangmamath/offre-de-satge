@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { getOffreBySlug, getOffresSimilaires, getContexteOffre, estIndexable, OFFRE_RECENTE_JOURS } from "@/lib/db";
 import { competencesCitees } from "@/lib/competences";
+import { verifierEntreprise } from "@/lib/coherence";
 import { slugifyLibre } from "@/lib/slug";
 import ShareButton from "@/components/ShareButton";
 import { ChatIcon, CoinIcon } from "@/components/icons";
@@ -135,6 +136,7 @@ export default async function OffreDetailPage(props: PageProps<"/offre/[slug]">)
   const [similaires, contexte] = await Promise.all([getOffresSimilaires(offre), getContexteOffre(offre)]);
   const villeLien = offre.ville && !offre.ville.startsWith("Maroc") ? offre.ville : null;
   const competences = competencesCitees(offre.texte || offre.description || "");
+  const coherence = verifierEntreprise(offre.entite, offre.texte || offre.description || "");
   const joursEnLigne = Math.max(
     0,
     Math.floor((Date.now() - new Date(offre.date_pub_iso ?? offre.premiere_detection).getTime()) / 86_400_000)
@@ -251,13 +253,20 @@ export default async function OffreDetailPage(props: PageProps<"/offre/[slug]">)
                 )}
               </div>
             ) : null}
+            {!coherence.coherente ? (
+              <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-sm text-amber-900">
+                Annonce publiée par <strong>{offre.entite}</strong>, mais sa description présente{" "}
+                <strong>{coherence.entrepriseTexte}</strong> : il peut s&apos;agir d&apos;un intermédiaire ou d&apos;une erreur
+                de l&apos;annonceur. Vérifiez l&apos;entreprise sur l&apos;annonce d&apos;origine avant de postuler.
+              </p>
+            ) : null}
             <ul className="mt-3 space-y-1 text-sm text-gray-700">
               <li>
                 {offre.archivee
                   ? "Offre retirée de son site d'origine."
                   : `En ligne depuis ${joursEnLigne} jour${joursEnLigne > 1 ? "s" : ""}, toujours disponible au dernier relevé (${new Date(offre.derniere_verification).toLocaleDateString("fr-FR", { dateStyle: "long", timeZone: "Africa/Casablanca" })}).`}
               </li>
-              {offre.entite && contexte.entreprise > 1 ? (
+              {offre.entite && coherence.coherente && contexte.entreprise > 1 ? (
                 <li>
                   {offre.entite} propose actuellement{" "}
                   <Link href={`/entreprises/${slugifyLibre(offre.entite)}`} className="font-medium text-indigo-700 hover:underline">

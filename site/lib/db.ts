@@ -185,6 +185,24 @@ export async function getAllOffresAdmin(): Promise<OffreAdmin[]> {
   return rows;
 }
 
+/** Offres actives dont le texte présente une autre entreprise que celle qui
+ * publie (cf. lib/coherence.ts), pour vérification dans l'admin. */
+export async function getOffresIncoherentes(): Promise<
+  { url: string; slug: string; poste: string; entite: string; source: string | null; entrepriseTexte: string; masque: boolean }[]
+> {
+  const pool = getPool();
+  if (!pool) return [];
+  const { verifierEntreprise } = await import("./coherence");
+  const { rows } = await pool.query<{ url: string; slug: string; poste: string; entite: string; source: string | null; masque: boolean; t: string }>(
+    `SELECT url, slug, poste, entite, source, masque, COALESCE(texte, description, '') AS t
+     FROM offres WHERE archivee = FALSE AND entite IS NOT NULL`
+  );
+  return rows.flatMap(({ t, ...o }) => {
+    const c = verifierEntreprise(o.entite, t);
+    return c.coherente ? [] : [{ ...o, entrepriseTexte: c.entrepriseTexte }];
+  });
+}
+
 export async function getOffreByUrlAdmin(url: string): Promise<OffreAdmin | null> {
   const pool = getPool();
   if (!pool) return null;

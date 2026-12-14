@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getAllOffresAdmin } from "@/lib/db";
+import { getAllOffresAdmin, getOffresIncoherentes } from "@/lib/db";
 import AdminOffreActions from "@/components/AdminOffreActions";
 
 // Admin : jamais pre-rendu au build (DB chargee, auth cote cookie,
@@ -12,7 +12,7 @@ function formatDate(iso: string): string {
 }
 
 export default async function AdminOffresPage() {
-  const offres = await getAllOffresAdmin();
+  const [offres, incoherentes] = await Promise.all([getAllOffresAdmin(), getOffresIncoherentes()]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -33,6 +33,41 @@ export default async function AdminOffresPage() {
           + Ajouter une offre
         </Link>
       </div>
+
+      {incoherentes.length ? (
+        <section className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <h2 className="text-sm font-semibold text-amber-900">
+            À vérifier : entreprise incohérente ({incoherentes.length})
+          </h2>
+          <p className="mt-1 text-xs text-amber-800">
+            L&apos;annonce est publiée au nom d&apos;une entreprise, mais sa description en présente une autre
+            (intermédiaire, cabinet de recrutement ou erreur de l&apos;annonceur). La fiche publique affiche un avertissement ;
+            vous pouvez corriger l&apos;entreprise ou masquer l&apos;offre.
+          </p>
+          <ul className="mt-3 divide-y divide-amber-100 text-sm">
+            {incoherentes.map((o) => (
+              <li key={o.url} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <div>
+                  <Link
+                    prefetch={false}
+                    href={`/admin/offres/modifier?url=${encodeURIComponent(o.url)}`}
+                    className="font-medium text-gray-900 hover:text-indigo-700"
+                  >
+                    {o.poste}
+                  </Link>
+                  <p className="text-xs text-gray-600">
+                    Publiée par <strong>{o.entite}</strong> ({o.source ?? "?"}), le texte présente <strong>{o.entrepriseTexte}</strong> ·{" "}
+                    <a href={`/offre/${o.slug}`} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline">
+                      voir la fiche
+                    </a>
+                  </p>
+                </div>
+                <AdminOffreActions url={o.url} masque={o.masque} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
         <table className="w-full min-w-[720px] text-left text-sm">
