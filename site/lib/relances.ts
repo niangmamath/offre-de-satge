@@ -65,6 +65,16 @@ export async function desinscrireRelances(etudiantId: string, jeton: string): Pr
   return true;
 }
 
+/** Message écrit à la main depuis l'admin : noté comme un envoi commercial,
+ * pour que les relances automatiques respectent le même délai de 7 jours. */
+export async function noterMessageManuel(etudiantId: string): Promise<void> {
+  const p = await pool();
+  await p.query("INSERT INTO relances_envoyees (etudiant_id, cle, commerciale) VALUES ($1, $2, TRUE) ON CONFLICT DO NOTHING", [
+    etudiantId,
+    `manuel:${new Date().toISOString()}`,
+  ]);
+}
+
 /** Empêche le mail « Premium terminé » après un retrait manuel par l'admin. */
 export async function marquerFinSansEmail(etudiantId: string): Promise<void> {
   const p = await pool();

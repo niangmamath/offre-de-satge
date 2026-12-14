@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ficheUtilisateur, resumerCV, type DocumentAdmin } from "@/lib/admin-utilisateurs";
 import { FORMULES } from "@/lib/premium-config";
+import AdminMailEtudiant from "@/components/AdminMailEtudiant";
 
 export const dynamic = "force-dynamic";
 
@@ -75,6 +76,10 @@ export default async function FicheUtilisateurPage(props: { params: Promise<{ id
           <Info l="Relances email" v={u.relances_ok === false ? "Désinscrit" : "Acceptées"} />
           <Info l="Relances reçues" v={u.relances} />
         </dl>
+      </Bloc>
+
+      <Bloc titre="Écrire à cet étudiant">
+        <AdminMailEtudiant etudiantId={u.id} email={u.email} desinscrit={u.relances_ok === false} />
       </Bloc>
 
       <Bloc titre={`CV de base (${bases.length})`}>

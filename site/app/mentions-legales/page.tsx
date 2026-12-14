@@ -59,8 +59,8 @@ export default function MentionsLegales() {
             </p>
             <p>
               Base de données hébergée par Neon Inc. (Neon Postgres).
-              Envois d&apos;emails (OTP, newsletter, contact) assurés par
-              Resend Inc.
+              Envois d&apos;emails (codes de vérification, newsletter, relances,
+              contact) assurés via le service Gmail de Google LLC (SMTP).
             </p>
           </Section>
 

@@ -62,7 +62,7 @@ export default function PolitiqueConfidentialite() {
               Ces données sont stockées dans notre base Postgres (Neon,
               hébergée aux États-Unis) et utilisées uniquement pour
               l&apos;envoi hebdomadaire des nouvelles offres. L&apos;envoi
-              est assuré par Resend Inc.
+              est assuré via le service Gmail de Google LLC (SMTP).
             </p>
             <p>
               <strong>Désabonnement</strong> : chaque email contient un lien

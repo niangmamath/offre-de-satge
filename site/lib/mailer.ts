@@ -29,8 +29,13 @@ export function getTransport(): Transporter | null {
   return globalForMail._mailTransport;
 }
 
+/** Expéditeur des mails du site. Toujours affiché « Stages au Maroc » : avec
+ * une adresse seule (ex. un compte Gmail en SMTP), les étudiants voyaient le
+ * nom personnel du titulaire du compte. FROM_EMAIL peut aussi contenir un nom
+ * complet, ex. « Stages au Maroc <contact@domaine.ma> ». */
 export function fromAddress(): string {
-  return process.env.FROM_EMAIL || process.env.SMTP_USER || "no-reply@example.com";
+  const brut = (process.env.FROM_EMAIL || process.env.SMTP_USER || "no-reply@example.com").trim();
+  return brut.includes("<") ? brut : `"Stages au Maroc" <${brut}>`;
 }
 
 /** Logo "casquette de diplômé" en SVG inline pour les emails -- évite l'emoji
