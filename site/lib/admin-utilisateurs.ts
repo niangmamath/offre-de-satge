@@ -15,6 +15,7 @@ const CHAMPS = `
   CASE WHEN e.premium_jusqua > now() AND e.premium_formule = 'essentiel'
        THEN GREATEST(0, COALESCE(e.premium_quota, 0) - (${CONSOMMEES("pack", "e.premium_debut")}))::int END AS pack_restantes,
   (SELECT count(*) FROM cv_documents d WHERE d.etudiant_id = e.id AND d.type = 'base')::int AS cv_base,
+  (SELECT count(*) FROM cv_documents d WHERE d.etudiant_id = e.id AND d.type = 'base' AND d.statut = 'erreur')::int AS cv_base_erreurs,
   (SELECT count(*) FROM quota_adaptations q WHERE q.etudiant_id = e.id)::int AS adaptations,
   (SELECT count(*) FROM quota_adaptations q WHERE q.etudiant_id = e.id AND q.cree_le >= ${DEBUT_SEMAINE})::int AS adaptations_semaine,
   (SELECT count(*) FROM cv_documents d WHERE d.etudiant_id = e.id AND d.type = 'adapte' AND d.statut = 'erreur')::int AS erreurs,
@@ -39,6 +40,7 @@ export type Utilisateur = {
   premium_jusqua: string | null;
   pack_restantes: number | null;
   cv_base: number;
+  cv_base_erreurs: number;
   adaptations: number;
   adaptations_semaine: number;
   erreurs: number;

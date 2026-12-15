@@ -31,19 +31,21 @@ function anciennete(j: number | null): string {
 
 export default function FormulaireAdaptation({
   bases,
+  baseInitiale,
   offreInitiale,
   preferences,
   villes,
   statut,
 }: {
   bases: Base[];
+  baseInitiale?: string | null;
   offreInitiale: string | null;
   preferences: Preferences;
   villes: string[];
   statut: StatutPremium;
 }) {
   const router = useRouter();
-  const [baseId, setBaseId] = useState(bases[0]?.id ?? "");
+  const [baseId, setBaseId] = useState(baseInitiale ?? bases[0]?.id ?? "");
   const [mode, setMode] = useState<"site" | "coller">("site");
 
   // Offre du site : filtres, recherche, recommandations, sélection.

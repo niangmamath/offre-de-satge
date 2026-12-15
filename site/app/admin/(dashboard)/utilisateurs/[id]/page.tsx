@@ -78,9 +78,11 @@ export default async function FicheUtilisateurPage(props: { params: Promise<{ id
         </dl>
       </Bloc>
 
-      <Bloc titre="Écrire à cet étudiant">
-        <AdminMailEtudiant etudiantId={u.id} email={u.email} desinscrit={u.relances_ok === false} />
-      </Bloc>
+      <div id="ecrire" className="scroll-mt-4">
+        <Bloc titre="Écrire à cet étudiant">
+          <AdminMailEtudiant etudiantId={u.id} email={u.email} desinscrit={u.relances_ok === false} />
+        </Bloc>
+      </div>
 
       <Bloc titre={`CV de base (${bases.length})`}>
         {bases.length === 0 ? (

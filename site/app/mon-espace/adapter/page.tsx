@@ -11,7 +11,11 @@ export const metadata: Metadata = { title: "Adapter mon CV" };
 export default async function Page(props: PageProps<"/mon-espace/adapter">) {
   const sp = await props.searchParams;
   const slug = typeof sp.offre === "string" ? sp.offre.slice(0, 200) : "";
-  const e = await exigerEtudiant(`/mon-espace/adapter${slug ? `?offre=${encodeURIComponent(slug)}` : ""}`);
+  const baseDemandee = typeof sp.base === "string" ? sp.base.slice(0, 40) : "";
+  const retour = new URLSearchParams();
+  if (slug) retour.set("offre", slug);
+  if (baseDemandee) retour.set("base", baseDemandee);
+  const e = await exigerEtudiant(`/mon-espace/adapter${retour.size ? `?${retour}` : ""}`);
   const [docs, preferences, villes, statut] = await Promise.all([
     listerDocuments(e.id),
     lirePreferences(e.id),
@@ -32,6 +36,7 @@ export default async function Page(props: PageProps<"/mon-espace/adapter">) {
       <div className="mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
         <FormulaireAdaptation
           bases={bases}
+          baseInitiale={bases.some((b) => b.id === baseDemandee) ? baseDemandee : null}
           offreInitiale={slug || null}
           preferences={preferences}
           villes={listeVilles}

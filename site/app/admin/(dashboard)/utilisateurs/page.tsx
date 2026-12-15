@@ -58,6 +58,11 @@ export default async function AdminUtilisateursPage() {
                   <p className="text-xs text-gray-500">
                     {u.nom || "—"}
                     {!u.email_verifie ? <span className="ml-1 rounded bg-amber-50 px-1.5 text-amber-700">non vérifié</span> : null}
+                    {u.relances_ok !== false ? (
+                      <Link prefetch={false} href={`/admin/utilisateurs/${u.id}#ecrire`} className="ml-2 font-medium text-indigo-600 hover:underline">
+                        ✉ Écrire
+                      </Link>
+                    ) : null}
                   </p>
                 </td>
                 <td className="px-3 py-2 text-gray-600">{date(u.cree_le)}</td>
@@ -72,7 +77,10 @@ export default async function AdminUtilisateursPage() {
                     <span className="text-xs text-gray-500">Gratuit</span>
                   )}
                 </td>
-                <td className="px-3 py-2 text-right">{u.cv_base}</td>
+                <td className="px-3 py-2 text-right">
+                  {u.cv_base}
+                  {u.cv_base_erreurs ? <span className="block text-xs text-red-600">{u.cv_base_erreurs} import(s) échoué(s)</span> : null}
+                </td>
                 <td className="px-3 py-2 text-right">
                   <span className="font-semibold">{u.adaptations}</span>
                   <span className="text-xs text-gray-500"> ({u.adaptations_semaine} sem.)</span>

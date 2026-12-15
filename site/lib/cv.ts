@@ -355,6 +355,15 @@ async function executer(p: Pool, t: Tache): Promise<void> {
         "Ce texte ne ressemble pas à un CV : aucune expérience, formation ni compétence n'a été trouvée. Vérifiez que vous avez bien collé le texte de VOTRE CV (et non une offre de stage), ou importez votre CV en PDF."
       );
     }
+    // Nom absent (souvent un grand titre décoratif que l'OCR ne lit pas) :
+    // celui du compte.
+    if (!cv.identite.nom.trim()) {
+      const r = await p.query<{ nom: string | null }>(
+        "SELECT e.nom FROM etudiants e JOIN cv_documents d ON d.etudiant_id = e.id WHERE d.id = $1",
+        [t.id]
+      );
+      cv.identite.nom = r.rows[0]?.nom?.trim() ?? "";
+    }
     // Le PDF d'origine n'est plus utile une fois extrait : on ne le garde pas.
     await p.query(
       `UPDATE cv_documents SET statut = 'termine', contenu = $2, contenu_ia = $2, source_pdf = NULL,

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cvEnTexte, normaliserCV, type Analyse, type CV, type StatutDocument } from "@/lib/cv-types";
 import EditeurCV from "./EditeurCV";
+import EtapeSuivante from "./EtapeSuivante";
 import PanneauLettre from "./PanneauLettre";
 import type { Lettre } from "@/lib/lettre-types";
 import StatutBadge from "./StatutBadge";
@@ -235,15 +236,7 @@ export default function VueDocument({ initial, premium }: { initial: DocumentCli
       ) : (
         <>
           {doc.type === "adapte" && doc.analyse ? <PanneauAnalyse analyse={doc.analyse} /> : null}
-          {doc.type === "base" ? (
-            <div className="rounded-xl border border-indigo-100 bg-indigo-50 p-4 text-sm text-indigo-900">
-              Vérifiez et corrigez si besoin la lecture de votre CV ci-dessous, puis{" "}
-              <Link href="/mon-espace/adapter" className="font-semibold underline">
-                adaptez-le à une offre
-              </Link>
-              .
-            </div>
-          ) : null}
+          {doc.type === "base" ? <EtapeSuivante baseId={doc.id} /> : null}
 
           <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white/95 p-3 shadow-sm backdrop-blur">
             <button type="button" onClick={enregistrer} disabled={!modifie || enregistrement} className={boutonPrincipal}>

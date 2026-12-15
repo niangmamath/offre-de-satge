@@ -2,6 +2,7 @@ import { extractText, getDocumentProxy } from "unpdf";
 import { genererJSON, IAErreur, type SchemaIA } from "./ia";
 import { normaliserCV, sectionLibre, sectionsOrdonnees, type Analyse, type CV, type SectionCV } from "./cv-types";
 import { reconstruireAdaptation } from "./cv-adaptation";
+import { texteParOCR } from "./cv-ocr";
 
 // Deux tâches IA :
 // 1. extraireCV : PDF ou texte collé -> CV structuré, fidèle à l'original.
@@ -154,6 +155,8 @@ export async function extraireCV(source: { texte?: string; pdf?: Buffer }): Prom
   let texte = source.texte ?? "";
   if (source.pdf) {
     texte = await texteDuPdf(source.pdf);
+    // PDF image ou texte vectorisé : lecture des pages par OCR.
+    if (texte.length < 100) texte = await texteParOCR(source.pdf);
     if (texte.length < 100) {
       throw new IAErreur(
         "PDF sans texte exploitable",
