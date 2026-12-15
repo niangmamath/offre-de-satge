@@ -47,13 +47,7 @@ export default function NavEspace() {
       </nav>
 
       {/* Mobile */}
-      <div className="flex items-center gap-2 md:hidden">
-        <Link
-          href={PREMIUM}
-          className="rounded-full bg-white/15 px-3 py-1 text-sm font-medium text-white ring-1 ring-inset ring-white/30"
-        >
-          Premium
-        </Link>
+      <div className="ml-auto flex shrink-0 items-center md:hidden">
         <button
           type="button"
           onClick={() => setOuvert((o) => !o)}
@@ -83,6 +77,14 @@ export default function NavEspace() {
                 </Link>
               </li>
             ))}
+            <li className="px-3 py-2">
+              <Link
+                href={PREMIUM}
+                className="inline-block rounded-full bg-white/15 px-4 py-1.5 text-base font-medium text-white ring-1 ring-inset ring-white/30"
+              >
+                Premium
+              </Link>
+            </li>
             <li className="px-3 py-2.5">
               <BoutonDeconnexion />
             </li>
