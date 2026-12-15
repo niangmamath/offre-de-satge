@@ -202,12 +202,15 @@ export async function executerRelances(max = 150): Promise<BilanRelances> {
     "essentiel"
   );
 
-  // 5. Gratuits actifs (un CV prêt), inscrits depuis 3 jours, une fois par mois.
+  // 5. Gratuits qui ont déjà adapté au moins un CV (la première adaptation
+  // terminée depuis plus d'un jour), une fois par mois. Proposer le payant
+  // avant que l'étudiant ait vu l'outil fonctionner décourageait : en
+  // décembre 2026, 4 inscrits l'avaient reçu sans avoir rien adapté.
   const promo = await p.query<Cible>(
     `SELECT e.id, e.email, 'promo:' || ${MOIS} AS cle FROM etudiants e
      WHERE e.email_verifie AND e.relances_ok AND (e.premium_jusqua IS NULL OR e.premium_jusqua <= now())
-       AND e.cree_le < now() - interval '3 days'
-       AND EXISTS (SELECT 1 FROM cv_documents d WHERE d.etudiant_id = e.id AND d.statut = 'termine')
+       AND EXISTS (SELECT 1 FROM cv_documents d WHERE d.etudiant_id = e.id AND d.type = 'adapte'
+                   AND d.statut = 'termine' AND d.cree_le < now() - interval '1 day')
        AND ${PAS_ENVOYEE(`'promo:' || ${MOIS}`)} AND ${PAS_ENVOYEE(`'quota:' || ${MOIS}`)}
        AND ${PAS_DE_COMMERCIAL_RECENT}${restriction()}
      ORDER BY e.derniere_connexion DESC NULLS LAST
