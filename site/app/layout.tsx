@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import { siteUrl } from "@/lib/site-url";
 import JsonLd from "@/components/JsonLd";
 
-// Google AdSense — publisher client ID. Chargé en afterInteractive pour
-// ne pas bloquer le first paint, et avec `crossOrigin="anonymous"` tel
-// que requis par la doc AdSense. Un seul chargement du script par page
-// grâce à l'id partagé.
+// Google AdSense — publisher client ID. Balise <script async> brute, comme
+// le recommande AdSense : le composant <Script> de Next ajoute un attribut
+// data-nscript que le script AdSense signale en console. `async` ne bloque
+// pas l'affichage ; React place la balise dans <head> et ne la charge qu'une
+// fois.
 const ADSENSE_CLIENT = "ca-pub-7092087136703483";
 
 const geistSans = Geist({
@@ -58,7 +58,7 @@ export const metadata: Metadata = {
     types: { "application/rss+xml": "/feed.xml" },
   },
   // Meta tag dedie a la verification du compte AdSense. Complement du
-  // script adsbygoogle.js (ci-dessous dans <body>) — AdSense cherche
+  // script adsbygoogle.js (dans <head>, cf. RootLayout) — AdSense cherche
   // l'un OU l'autre lors de la validation initiale du site ; avoir les
   // deux evite les faux negatifs quand le crawler arrive avant que le
   // JS externe soit injecte par Next.
@@ -71,6 +71,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="fr"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <script
+          async
+          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`}
+          crossOrigin="anonymous"
+        />
+      </head>
       <body className="min-h-full flex flex-col">
         {/* Identité du site, lue par Google et les moteurs de réponse IA. */}
         <JsonLd
@@ -105,13 +112,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <Analytics />
         <SpeedInsights />
-        <Script
-          id="adsbygoogle-loader"
-          async
-          strategy="afterInteractive"
-          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`}
-          crossOrigin="anonymous"
-        />
       </body>
     </html>
   );
