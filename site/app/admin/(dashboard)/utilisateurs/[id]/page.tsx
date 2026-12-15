@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ficheUtilisateur, resumerCV, type DocumentAdmin } from "@/lib/admin-utilisateurs";
 import { FORMULES } from "@/lib/premium-config";
 import AdminMailEtudiant from "@/components/AdminMailEtudiant";
+import AdminValiderEmail from "@/components/AdminValiderEmail";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +59,18 @@ export default async function FicheUtilisateurPage(props: { params: Promise<{ id
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Info l="Inscrit le" v={date(u.cree_le)} />
           <Info l="Dernière connexion" v={date(u.derniere_connexion)} />
-          <Info l="Email vérifié" v={u.email_verifie ? "Oui" : "Non"} />
+          <Info
+            l="Email vérifié"
+            v={
+              u.email_verifie ? (
+                "Oui"
+              ) : (
+                <span className="flex flex-wrap items-center gap-2">
+                  Non <AdminValiderEmail etudiantId={u.id} email={u.email} />
+                </span>
+              )
+            }
+          />
           <Info l="Consentement" v={date(u.consentement_le)} />
           <Info
             l="Offre"
